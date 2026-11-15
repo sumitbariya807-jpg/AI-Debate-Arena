@@ -1,7 +1,11 @@
 import { apiFetch } from './client';
 
-export async function createDebate({ topicId }) {
-  const res = await apiFetch('/api/debates', { method: 'POST', body: { topicId } });
+// position: 'for' | 'against' (server defaults to 'for'); maxRounds 1–5; roundTimeLimitSec 30–600
+export async function createDebate({ topicId, position, maxRounds, roundTimeLimitSec }) {
+  const res = await apiFetch('/api/debates', {
+    method: 'POST',
+    body: { topicId, position, maxRounds, roundTimeLimitSec },
+  });
   return res.debate;
 }
 

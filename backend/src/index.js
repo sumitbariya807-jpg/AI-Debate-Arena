@@ -6,7 +6,7 @@ import dns from 'dns';
 import { WebSocketServer } from 'ws';
 
 import { createApp } from './app.js';
-import { registerWsHandlers } from './ws/debate.js';
+import { registerWsHandlers, verifyDebateClient, handleProtocols, WS_MAX_PAYLOAD_BYTES } from './ws/debate.js';
 
 // Last line of defence: log instead of silently dying. Route errors are
 // handled by asyncHandler + errorHandler; this only catches stray promises.
@@ -17,7 +17,13 @@ process.on('unhandledRejection', (reason) => {
 const app = createApp();
 const server = http.createServer(app);
 
-const wss = new WebSocketServer({ server, path: '/ws/debate' });
+const wss = new WebSocketServer({
+  server,
+  path: '/ws/debate',
+  maxPayload: WS_MAX_PAYLOAD_BYTES,
+  verifyClient: verifyDebateClient,
+  handleProtocols,
+});
 registerWsHandlers(wss);
 
 const PORT = process.env.PORT || 3001;

@@ -1,123 +1,147 @@
+// WebSocket transport for Human-vs-AI debates.
+//
+// Auth: browsers can't set an Authorization header on WebSocket, so the
+// client sends its JWT as a subprotocol: new WebSocket(url, ['debate-v1', 'jwt.<token>']).
+// The token is verified during the HTTP upgrade (before the socket opens),
+// and it never appears in a URL or access log.
+//
+// Client -> server:
+//   { action: 'ARGUMENT', debateId, argument }
+//   { action: 'TIMEOUT',  debateId }            // client timer hit 0; server re-checks
+// Server -> client:
+//   { type: 'AI_START', roundNumber }
+//   { type: 'AI_CHUNK', chunk }
+//   { type: 'AI_END', round, state, lateArgumentDiscarded, aiFallback }
+//   { type: 'ERROR', code, error }
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { User } from '../models/User.js';
+import { isValidObjectId } from '../middleware/validateObjectId.js';
+import { playRound, EngineError } from '../services/debateEngine.js';
+import { MAX_ARGUMENT_CHARS } from '../services/ai/opponent.js';
 
-function hasGeminiKey() {
-  return Boolean(process.env.GEMINI_API_KEY);
+export const WS_PROTOCOL = 'debate-v1';
+const TOKEN_PREFIX = 'jwt.';
+export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
+const HEARTBEAT_MS = 30_000;
+
+const messageSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('ARGUMENT'), debateId: z.string(), argument: z.string().max(MAX_ARGUMENT_CHARS * 2) }),
+  z.object({ action: z.literal('TIMEOUT'), debateId: z.string() }),
+]);
+
+function tokenFromRequest(req) {
+  const protocols = String(req.headers['sec-websocket-protocol'] || '')
+    .split(',')
+    .map((p) => p.trim());
+  const entry = protocols.find((p) => p.startsWith(TOKEN_PREFIX));
+  return entry ? entry.slice(TOKEN_PREFIX.length) : null;
 }
 
-async function generateAiResponseMock({ topicTitle, argument, roundNumber }) {
-  const canned = [
-    `I acknowledge your claim that "${topicTitle}" demands bold thinking. However, your argument misses trade-offs and operational constraints.`,
-    `Your reasoning is persuasive in tone, but the evidence chain is weak—especially around second-order effects.`,
-    `Let’s tighten definitions: what exactly counts as success here? Without measurable criteria, the debate becomes rhetorical.`
-  ];
-  return `${canned[Math.min(roundNumber - 1, canned.length - 1)]}`;
+function allowedOrigin(origin) {
+  const configured = process.env.CORS_ORIGIN;
+  if (!configured || configured === '*') return true;
+  if (!origin) return true; // non-browser clients (tests, CLI) send no Origin
+  return configured.split(',').map((o) => o.trim()).includes(origin);
 }
 
-async function generateAiResponseGemini({ topicTitle, argument, roundNumber }) {
-  // Production: call Gemini API.
-  // Throws on bad responses so caller can explicitly fallback to mock.
-  // Lazy import to avoid adding hard dependency surface if not used.
-  const { GoogleGenerativeAI } = await import('@google/generative-ai');
+// Async verifyClient: reject the upgrade with an HTTP status instead of
+// accepting and then closing.
+export async function verifyDebateClient({ req, origin }, done) {
+  try {
+    if (!allowedOrigin(origin)) return done(false, 403, 'Origin not allowed');
+    const token = tokenFromRequest(req);
+    if (!token) return done(false, 401, 'Missing token');
 
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-1.5-pro'
-  });
+    let payload;
+    try {
+      payload = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      return done(false, 401, 'Invalid token');
+    }
+    if (!isValidObjectId(payload?.sub)) return done(false, 401, 'Invalid token');
 
-  const prompt = `You are an AI debate opponent. Topic: "${topicTitle}". User round ${roundNumber} argument: ${argument}
+    const user = await User.findById(payload.sub).select('_id role').lean();
+    if (!user) return done(false, 401, 'User no longer exists');
 
-Reply with a concise, high-quality rebuttal. Requirements:
-- No markdown tables
-- 120-200 words
-- Include one concrete question back to the user
-- Keep tone logical and persuasive`;
-
-  // Non-stream response (we will chunk it for streaming UX)
-  const result = await model.generateContent(prompt);
-  const text = result?.response?.text?.();
-
-  if (typeof text !== 'string') {
-    throw new Error('Gemini returned non-string response');
+    req.debateUser = { sub: user._id.toString(), role: user.role };
+    return done(true);
+  } catch (err) {
+    console.error('[ws] auth check failed:', err?.name || 'error');
+    return done(false, 500, 'Auth check failed');
   }
+}
 
-  const cleaned = text.trim();
-  if (!cleaned) {
-    throw new Error('Gemini returned empty response');
-  }
+export function handleProtocols(protocols) {
+  return protocols.has(WS_PROTOCOL) ? WS_PROTOCOL : false;
+}
 
-  return cleaned;
+function send(ws, payload) {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(payload));
 }
 
 export function registerWsHandlers(wss) {
-  wss.on('connection', (ws) => {
-    console.log('✅ WebSocket Connected');
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.isAlive === false) {
+        ws.terminate();
+        continue;
+      }
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }, HEARTBEAT_MS);
+  heartbeat.unref?.();
+  wss.on('close', () => clearInterval(heartbeat));
+
+  wss.on('connection', (ws, req) => {
+    const user = req.debateUser;
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+    ws.on('error', (err) => console.warn('[ws] socket error:', err?.code || err?.name || 'error'));
+
     ws.on('message', async (raw) => {
-      console.log('📩 Raw Message:', raw.toString());
+      let msg;
       try {
-        const msg = JSON.parse(raw.toString());
+        msg = JSON.parse(raw.toString());
+      } catch {
+        return send(ws, { type: 'ERROR', code: 'INVALID', error: 'Message must be JSON' });
+      }
+      const parsed = messageSchema.safeParse(msg);
+      if (!parsed.success) return send(ws, { type: 'ERROR', code: 'INVALID', error: 'Invalid message' });
 
-        const schema = z.object({
-          action: z.literal('ARGUMENT'),
-          topicTitle: z.string(),
-          debateId: z.string(),
-          roundNumber: z.number().int().min(1),
-          argument: z.string().min(1)
+      const { action, debateId } = parsed.data;
+      try {
+        let started = false;
+        const result = await playRound({
+          debateId,
+          userId: user.sub,
+          argument: action === 'ARGUMENT' ? parsed.data.argument : '',
+          forfeit: action === 'TIMEOUT',
+          onChunk: (chunk, roundNumber) => {
+            if (!started) {
+              started = true;
+              send(ws, { type: 'AI_START', roundNumber });
+            }
+            send(ws, { type: 'AI_CHUNK', chunk });
+          },
         });
-
-        const parsed = schema.safeParse(msg);
-        if (!parsed.success) {
-          ws.send(JSON.stringify({ type: 'ERROR', error: 'Invalid message', details: parsed.error.flatten() }));
-          return;
+        send(ws, {
+          type: 'AI_END',
+          round: result.round,
+          state: result.state,
+          lateArgumentDiscarded: result.lateArgumentDiscarded,
+          aiFallback: result.aiFallback,
+        });
+      } catch (err) {
+        if (err instanceof EngineError) {
+          return send(ws, { type: 'ERROR', code: err.code, error: err.message });
         }
-
-        const { topicTitle, argument, roundNumber } = parsed.data;
-        console.log('🧾 Parsed message:', { action: parsed.data.action, debateId: parsed.data.debateId });
-        console.log('📌 topicTitle:', topicTitle);
-        console.log('🔁 roundNumber:', roundNumber);
-        console.log('💬 argument:', argument);
-
-        // Streaming-like behavior: chunked sends
-        console.log('🤖 Generating AI response...');
-        let full;
-        try {
-          if (hasGeminiKey()) {
-            full = await generateAiResponseGemini({ topicTitle, argument, roundNumber });
-          } else {
-            full = await generateAiResponseMock({ topicTitle, argument, roundNumber });
-          }
-        } catch (geminiError) {
-          console.error('❌ Gemini generation failed, falling back to mock:', geminiError);
-          full = await generateAiResponseMock({ topicTitle, argument, roundNumber });
-        }
-
-        if (typeof full !== 'string') {
-          console.warn('⚠️ AI response was non-string; coercing to safe fallback string', { type: typeof full });
-          full = '';
-        }
-
-        full = full.trim();
-        if (!full) {
-          console.warn('⚠️ AI response empty after trim; using safe fallback response');
-          full = await generateAiResponseMock({ topicTitle, argument, roundNumber });
-          if (typeof full !== 'string' || !full.trim()) {
-            full = 'I need a moment to refine that rebuttal. Please continue your argument.';
-          }
-        }
-
-        console.log('✅ generated response:', full);
-
-        const chunks = (typeof full === 'string' ? full.match(/.{1,40}/g) : null) || [full];
-        for (const c of chunks) {
-          console.log('📤 Sending Chunk:', c);
-          ws.send(JSON.stringify({ type: 'AI_CHUNK', chunk: c }));
-          await new Promise((r) => setTimeout(r, 40));
-        }
-        ws.send(JSON.stringify({ type: 'AI_END' }));
-      } catch (e) {
-        console.error('❌ WebSocket handler error:', e);
-        ws.send(JSON.stringify({ type: 'ERROR', error: String(e?.message || e) }));
+        console.error('[ws] round failed:', err?.name || 'error', err?.message || '');
+        return send(ws, { type: 'ERROR', code: 'INTERNAL', error: 'Something went wrong. Please try again.' });
       }
     });
   });
 }
-
