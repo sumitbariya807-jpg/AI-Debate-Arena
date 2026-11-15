@@ -3,8 +3,8 @@
 .env.*
 node_modules
 _backup_before_task1
-env-debug.mjs
-test-mongo-connect.mjs
+
+
 npm-debug.log*
 Dockerfile
 .dockerignore
