@@ -8,6 +8,7 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed:topics": "node scripts/seed-topics.mjs",
+    "make-admin": "node scripts/make-admin.mjs",
     "test": "echo ",
     "lint": "echo "
   },

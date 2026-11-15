@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { fetchAdminTopics, fetchAdminStats, fetchAdminUsers } from '../api/admin';
+import { fetchAdminTopics, fetchAdminStats } from '../api/admin';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { AdminUsers } from '../components/AdminUsers.jsx';
 import { createTopic, deleteTopic, updateTopic } from '../api/topics';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
@@ -125,8 +127,94 @@ function TopicForm({ initial, knownCategories, submitLabel, onSubmit, onCancel, 
   );
 }
 
+const FALLBACK_REASON_LABELS = {
+  not_configured: 'no API key',
+  no_arguments: 'all rounds missed',
+  invalid_output: 'unusable AI output',
+  rate_limited: 'rate limited',
+  timeout: 'timed out',
+  unavailable: 'service unavailable',
+  auth: 'API key rejected',
+  config: 'bad model / request',
+  blocked: 'blocked by safety filter',
+  empty: 'empty reply',
+  unknown: 'unknown error',
+};
+
+function AiHealth({ ai }) {
+  if (!ai) return null;
+  const replies = (ai.opponentReplies?.gemini || 0) + (ai.opponentReplies?.mock || 0);
+  const live = ai.liveSinceRestart || {};
+  const liveFailures = Object.entries(live.failures || {}).filter(([, n]) => n > 0);
+  const reasons = Object.entries(ai.judgeFallbackReasons || {});
+  return (
+    <GlassCard className="p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="text-lg font-black">AI Health</div>
+        <span
+          className={`rounded-full px-3 py-1 text-xs border ${
+            ai.configured ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100' : 'border-amber-400/30 bg-amber-500/10 text-amber-100'
+          }`}
+        >
+          {ai.configured ? `Gemini on · ${ai.model}` : 'No API key: offline fallbacks'}
+        </span>
+      </div>
+      <dl className="mt-4 space-y-3 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt className="text-white/60">Opponent replies (all time)</dt>
+          <dd className="text-right">
+            {ai.opponentReplies?.gemini || 0} AI · {ai.opponentReplies?.mock || 0} offline
+            {replies ? <span className="text-white/50"> ({Math.round(((ai.opponentReplies?.mock || 0) / replies) * 100)}% fallback)</span> : null}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-white/60">Debates judged</dt>
+          <dd className="text-right">
+            {ai.judged?.gemini || 0} AI · {ai.judged?.heuristic || 0} heuristic
+          </dd>
+        </div>
+        {reasons.length ? (
+          <div>
+            <dt className="text-white/60">Why the judge fell back</dt>
+            <dd className="mt-1 flex flex-wrap gap-2">
+              {reasons.map(([k, n]) => (
+                <span key={k} className="rounded-lg bg-white/5 border border-white/10 px-2 py-1 text-xs">
+                  {FALLBACK_REASON_LABELS[k] || k}: {n}
+                </span>
+              ))}
+            </dd>
+          </div>
+        ) : null}
+        <div className="pt-3 border-t border-white/10">
+          <dt className="text-white/60">
+            Gemini API calls since restart
+            {live.serverStartedAt ? <span className="text-white/40"> ({new Date(live.serverStartedAt).toLocaleString()})</span> : null}
+          </dt>
+          <dd className="mt-1">
+            {live.calls || 0} attempts · {live.successes || 0} OK
+            {liveFailures.length ? (
+              <div className="mt-1 flex flex-wrap gap-2">
+                {liveFailures.map(([k, n]) => (
+                  <span key={k} className="rounded-lg bg-red-500/10 border border-red-500/30 px-2 py-1 text-xs text-red-100">
+                    {FALLBACK_REASON_LABELS[k] || k}: {n}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {live.lastErrorAt ? (
+              <div className="mt-1 text-xs text-white/50">
+                Last error: {FALLBACK_REASON_LABELS[live.lastErrorKind] || live.lastErrorKind} at {new Date(live.lastErrorAt).toLocaleString()}
+              </div>
+            ) : null}
+          </dd>
+        </div>
+      </dl>
+    </GlassCard>
+  );
+}
+
 export function AdminPanel() {
-  const [users, setUsers] = useState([]);
+  const { user } = useAuth();
   const [topics, setTopics] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -139,12 +227,10 @@ export function AdminPanel() {
     setLoading(true);
     setPanelError(null);
     try {
-      const [u, t, s] = await Promise.all([fetchAdminUsers(), fetchAdminTopics(), fetchAdminStats()]);
-      setUsers(Array.isArray(u) ? u : []);
+      const [t, s] = await Promise.all([fetchAdminTopics(), fetchAdminStats()]);
       setTopics(Array.isArray(t) ? t : []);
       setStats(s || null);
     } catch (err) {
-      setUsers([]);
       setTopics([]);
       setStats(null);
       setPanelError(toFriendlyError(err, 'Failed to load admin panel data'));
@@ -249,20 +335,27 @@ export function AdminPanel() {
 
                 <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
                   <div className="text-2xl mb-2">📚</div>
-                  <div className="text-2xl font-black">{topics.length}</div>
+                  <div className="text-2xl font-black">{stats.totalTopics ?? topics.length}</div>
                   <div className="text-xs text-white/60">Topics</div>
                 </div>
 
                 <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
                   <div className="text-2xl mb-2">👑</div>
-                  <div className="text-2xl font-black">{users.filter((u) => u.role === 'admin').length}</div>
+                  <div className="text-2xl font-black">{stats.admins ?? 0}</div>
                   <div className="text-xs text-white/60">Admins</div>
+                </div>
+
+                <div className="col-span-2 rounded-2xl bg-white/5 border border-white/10 p-4 flex items-center justify-between">
+                  <div className="text-xs text-white/60">Debates in progress</div>
+                  <div className="text-xl font-black">{stats.activeDebates ?? 0}</div>
                 </div>
               </div>
             ) : (
               <div className="text-white/60">{loading ? 'Loading stats…' : '—'}</div>
             )}
           </GlassCard>
+
+          <AiHealth ai={stats?.ai} />
         </div>
 
         <div className="lg:col-span-2 space-y-4">
@@ -332,44 +425,7 @@ export function AdminPanel() {
             )}
           </GlassCard>
 
-          <GlassCard className="p-5">
-            <div className="flex items-center justify-between">
-              <div className="text-lg font-black">Users</div>
-
-              <div className="px-3 py-1 rounded-xl bg-white/5 border border-white/10 text-xs">{users.length} Registered Users</div>
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-xs text-white/60 uppercase tracking-widest">
-                    <th className="py-3 text-left">Username</th>
-                    <th className="py-3 text-left">Email</th>
-                    <th className="py-3 text-left">Role</th>
-                    <th className="py-3 text-left">Joined</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u._id} className="border-t border-white/5">
-                      <td className="py-4 text-white/90 font-semibold">{u.username}</td>
-                      <td className="py-4 text-white/70">{u.email}</td>
-                      <td className="py-4">
-                        <span className={u.role === 'admin' ? 'text-neon-purple font-bold' : 'text-white/70 font-semibold'}>{u.role}</span>
-                      </td>
-                      <td className="py-4 text-white/60">{new Date(u.createdAt).toLocaleDateString()}</td>
-                    </tr>
-                  ))}
-                  {!users.length && !loading ? (
-                    <tr>
-                      <td colSpan={4} className="py-8 text-white/60">
-                        No users found.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          </GlassCard>
+          <AdminUsers currentUserId={user?._id} onMessage={setMsg} onRolesChanged={refresh} />
         </div>
       </div>
     </div>
