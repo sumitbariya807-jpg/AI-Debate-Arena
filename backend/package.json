@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
+    "seed:topics": "node scripts/seed-topics.mjs",
     "test": "echo ",
     "lint": "echo "
   },

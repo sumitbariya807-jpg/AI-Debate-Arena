@@ -49,7 +49,9 @@ You: ${r.aiResponse}`;
     ? 'Your opponent did not submit an argument before the round timer expired. Press your advantage and strengthen your case.'
     : `<opponent_argument>${fence(clip(userArgument, MAX_ARGUMENT_CHARS))}</opponent_argument>`;
 
-  return `Motion: "${clip(topic?.title, 300)}"${topic?.category ? ` (category: ${clip(topic.category, 60)})` : ''}
+  return `Motion: "${clip(topic?.title, 300)}"${topic?.category ? ` (category: ${clip(topic.category, 60)})` : ''}${
+    topic?.description ? `\nBackground on the motion: ${clip(topic.description, 600)}` : ''
+  }
 You argue ${sideLabel(debate.aiPosition)}. Your opponent argues ${sideLabel(debate.userPosition)}.
 This is round ${roundNumber} of ${maxRounds}.${finalRound ? ' This is the final round: also give a brief closing summary of your case.' : ''}
 

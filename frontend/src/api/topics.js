@@ -5,15 +5,20 @@ export async function fetchTopics() {
   return res.topics;
 }
 
-export async function createTopic({ category, title }) {
+export async function createTopic({ category, title, description }) {
   const res = await apiFetch('/api/topics', {
     method: 'POST',
-    body: { category, title },
+    body: { category, title, description },
   });
+  return res.topic;
+}
+
+// Admin: partial update of category / title / description
+export async function updateTopic(id, changes) {
+  const res = await apiFetch(`/api/topics/${id}`, { method: 'PATCH', body: changes });
   return res.topic;
 }
 
 export async function deleteTopic(id) {
   return apiFetch(`/api/topics/${id}`, { method: 'DELETE' });
 }
-

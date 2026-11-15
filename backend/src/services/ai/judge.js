@@ -84,7 +84,9 @@ AI: <ai_argument>${stripTags(r.aiResponse)}</ai_argument>`;
     parts.push(entry);
     used += entry.length;
   }
-  return `Motion: "${String(topic?.title ?? '').slice(0, 300)}"
+  return `Motion: "${String(topic?.title ?? '').slice(0, 300)}"${
+    topic?.description ? `\nBackground on the motion: ${String(topic.description).slice(0, 600)}` : ''
+  }
 Human debater argues ${sideLabel(debate.userPosition)} the motion. AI debater argues ${sideLabel(debate.aiPosition)} the motion.
 Rounds played: ${rounds.length} of ${debate.maxRounds}.
 

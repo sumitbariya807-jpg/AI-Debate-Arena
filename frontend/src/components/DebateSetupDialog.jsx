@@ -105,6 +105,7 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
         <h2 id="debate-setup-title" className="mt-2 text-xl font-black leading-snug">
           {topic.title}
         </h2>
+        {topic.description ? <p className="mt-2 text-sm text-white/70 leading-relaxed">{topic.description}</p> : null}
 
         <div className="mt-6 space-y-5">
           <div ref={firstRef} tabIndex={-1} className="outline-none">
