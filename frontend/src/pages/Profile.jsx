@@ -43,7 +43,7 @@ export function Profile() {
               </div>
               <div>
                 <div className="text-xs text-white/60">Role</div>
-                <div className="mt-2 text-xl font-black text-neon.purple">{user.role}</div>
+                <div className="mt-2 text-xl font-black text-neon-purple">{user.role}</div>
               </div>
               <div>
                 <div className="text-xs text-white/60">Member since</div>

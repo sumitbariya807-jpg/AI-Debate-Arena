@@ -113,7 +113,7 @@ export function AdminPanel() {
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm outline-none text-white focus:border-neon.purple/40 focus:ring-1 focus:ring-neon.purple/20 transition"
+                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm outline-none text-white focus:border-neon-purple/40 focus:ring-1 focus:ring-neon-purple/20 transition"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -232,7 +232,7 @@ export function AdminPanel() {
                       <td className="py-4 text-white/90 font-semibold">{u.username}</td>
                       <td className="py-4 text-white/70">{u.email}</td>
                       <td className="py-4">
-                        <span className={u.role === 'admin' ? 'text-neon.purple font-bold' : 'text-white/70 font-semibold'}>{u.role}</span>
+                        <span className={u.role === 'admin' ? 'text-neon-purple font-bold' : 'text-white/70 font-semibold'}>{u.role}</span>
                       </td>
                       <td className="py-4 text-white/60">{new Date(u.createdAt).toLocaleDateString()}</td>
                     </tr>

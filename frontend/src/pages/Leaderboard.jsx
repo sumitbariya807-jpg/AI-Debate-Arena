@@ -54,7 +54,7 @@ export function Leaderboard() {
                   >
                     <td className="py-4">
                       <span
-                        className={`font-bold ${i === 0 ? 'text-neon.cyan' : i === 1 ? 'text-neon.purple' : i === 2 ? 'text-neon.pink' : 'text-white/90'}`}
+                        className={`font-bold ${i === 0 ? 'text-neon-cyan' : i === 1 ? 'text-neon-purple' : i === 2 ? 'text-neon-pink' : 'text-white/90'}`}
                       >
                         {i + 1}
                       </span>

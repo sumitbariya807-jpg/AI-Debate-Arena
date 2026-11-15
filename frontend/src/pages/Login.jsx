@@ -3,10 +3,12 @@ import { motion } from 'framer-motion';
 import { Button } from '../components/Button.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export function Login() {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,10 +20,9 @@ export function Login() {
     setLoading(true);
     try {
       await login({ emailOrUsername, password });
-      window.location.href = '/dashboard';
+      navigate('/dashboard');
     } catch (err) {
       setError(err?.message || 'Login failed');
-    } finally {
       setLoading(false);
     }
   }
@@ -32,9 +33,9 @@ export function Login() {
         <div className="lg:col-span-5">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
             <GlassCard className="p-6 md:p-8 relative overflow-hidden">
-              <div className="absolute -top-10 -left-10 h-40 w-40 rounded-full bg-neon.cyan/15 blur-2xl" />
+              <div className="absolute -top-10 -left-10 h-40 w-40 rounded-full bg-neon-cyan/15 blur-2xl" />
               <div className="relative">
-                <div className="text-xs font-semibold text-neon.cyan/80 uppercase tracking-widest">Welcome back</div>
+                <div className="text-xs font-semibold text-neon-cyan/80 uppercase tracking-widest">Welcome back</div>
                 <div className="mt-3 text-3xl font-black">Login to your arena</div>
                 <div className="mt-3 text-white/70 leading-relaxed">Save debate history, track wins and improve with judge-scored results.</div>
                 <div className="mt-5 text-xs text-white/60">Tip: Use your email or username.</div>
@@ -64,7 +65,7 @@ export function Login() {
 
                 <div className="text-sm text-white/60">
                   New here?{' '}
-                  <a href="/register" className="text-neon.cyan/90 hover:underline">Create an account</a>
+                  <a href="/register" className="text-neon-cyan/90 hover:underline">Create an account</a>
                 </div>
               </form>
             </GlassCard>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { fetchDebate, completeDebate } from '../api/debates';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Button } from '../components/Button.jsx';
@@ -21,6 +21,7 @@ function positionLabel(p) {
 
 export function DebateArena() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const [debate, setDebate] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -179,7 +180,7 @@ export function DebateArena() {
     try {
       await completeDebate(debate._id);
       cleanupWs();
-      window.location.href = `/judge/${debate._id}`;
+      navigate(`/judge/${debate._id}`);
     } catch (e) {
       setWsError(e?.message || 'Could not end the debate');
       setEnding(false);
@@ -210,7 +211,7 @@ export function DebateArena() {
                 <div className="text-right">
                   <div className="text-xs text-white/60">Round timer</div>
                   <div
-                    className={`mt-1 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${timerLeft !== null && timerLeft < 30 ? 'text-neon.pink' : 'text-white/90'}`}
+                    className={`mt-1 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${timerLeft !== null && timerLeft < 30 ? 'text-neon-pink' : 'text-white/90'}`}
                   >
                     <span className="font-black">
                       {timerLeft === null || aiStreaming ? '—' : formatSeconds(timerLeft)}
@@ -224,7 +225,7 @@ export function DebateArena() {
                   {(debate.rounds || []).map((r) => (
                     <React.Fragment key={r.roundNumber}>
                       <div className="flex justify-end">
-                        <div className="max-w-[85%] rounded-2xl bg-neon.cyan/10 border border-neon.cyan/25 px-4 py-3">
+                        <div className="max-w-[85%] rounded-2xl bg-neon-cyan/10 border border-neon-cyan/25 px-4 py-3">
                           <div className="text-xs text-white/60">You • Round {r.roundNumber}</div>
                           <div className="mt-1 text-sm leading-relaxed text-white/90 whitespace-pre-wrap">
                             {r.timedOut ? <i className="text-white/50">No argument — time ran out</i> : r.userArgument}
@@ -247,7 +248,7 @@ export function DebateArena() {
                     <>
                       {pendingArgument ? (
                         <div className="flex justify-end">
-                          <div className="max-w-[85%] rounded-2xl bg-neon.cyan/10 border border-neon.cyan/25 px-4 py-3 opacity-80">
+                          <div className="max-w-[85%] rounded-2xl bg-neon-cyan/10 border border-neon-cyan/25 px-4 py-3 opacity-80">
                             <div className="text-xs text-white/60">You • Round {roundsPlayed + 1}</div>
                             <div className="mt-1 text-sm leading-relaxed text-white/90 whitespace-pre-wrap">{pendingArgument}</div>
                           </div>
@@ -324,7 +325,7 @@ export function DebateArena() {
                   <div key={`h-${r.roundNumber}`} className="rounded-2xl border border-white/10 bg-white/5 p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-xs text-white/60">Round {r.roundNumber}</div>
-                      <div className="text-xs text-neon.cyan/80 font-semibold">{r.timedOut ? 'Timed out' : 'AI + You'}</div>
+                      <div className="text-xs text-neon-cyan/80 font-semibold">{r.timedOut ? 'Timed out' : 'AI + You'}</div>
                     </div>
                     <div className="mt-2 text-sm text-white/80 line-clamp-3">{r.timedOut ? '—' : r.userArgument}</div>
                     <div className="mt-3 text-xs text-white/60">AI response:</div>

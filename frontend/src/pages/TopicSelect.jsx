@@ -9,6 +9,9 @@ import { GlassCard } from '../components/GlassCard.jsx';
 import { Button } from '../components/Button.jsx';
 import { Input } from '../components/Input.jsx';
 import { SectionHeader } from '../components/SectionHeader.jsx';
+import { DebateSetupDialog } from '../components/DebateSetupDialog.jsx';
+
+const SHOW_DEBUG = import.meta.env.DEV;
 
 const CATEGORIES = ['Technology', 'Education', 'Business', 'Social Issues', 'Environment'];
 const CUSTOM_CATEGORY_VALUE = '__custom__';
@@ -52,6 +55,7 @@ export function TopicSelect() {
   const [addMsg, setAddMsg] = useState(null);
   const [showEmptyCategories, setShowEmptyCategories] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  const [setupTopic, setSetupTopic] = useState(null);
 
   async function loadTopics() {
     setLoading(true);
@@ -181,16 +185,23 @@ export function TopicSelect() {
     setTopics((prev) => [localTopic, ...prev]);
     setNewTitle('');
     setCustomCategory('');
-    setAddMsg({ type: 'success', text: 'Topic added locally. Start debate now. (Admin approval needed for persistence)' });
+    setAddMsg({ type: 'success', text: 'Topic added on this page only. An admin needs to add it before it can be debated.' });
   }
 
-  async function startDebate(topicId) {
+  function openSetup(topic) {
     if (!isAuthenticated) {
       navigate('/login');
       return;
     }
-    const debate = await createDebate({ topicId });
-    window.location.href = `/debate/${debate._id}`;
+    if (topic.isLocal) return; // not saved on the server; can't be debated yet
+    setSetupTopic(topic);
+  }
+
+  // Errors propagate to the dialog, which shows them.
+  async function startDebate({ position, maxRounds, roundTimeLimitSec }) {
+    const debate = await createDebate({ topicId: setupTopic._id, position, maxRounds, roundTimeLimitSec });
+    setSetupTopic(null);
+    navigate(`/debate/${debate._id}`);
   }
 
   return (
@@ -213,7 +224,7 @@ export function TopicSelect() {
                 ? 'Loading topics...'
                 : filtered.length === 0
                   ? 'No topics found'
-                  : `${filtered.length} topics available`}
+                  : `${filtered.length} topic${filtered.length === 1 ? '' : 's'} available`}
             </div>
           </div>
         </GlassCard>
@@ -233,9 +244,11 @@ export function TopicSelect() {
               {showEmptyCategories ? 'Hide Empty Categories' : 'Show Empty Categories'}
             </Button>
             <Button onClick={loadTopics}>🔄 Refresh Topics</Button>
-            <Button onClick={() => setShowDebug((v) => !v)}>
-              {showDebug ? 'Hide Debug' : 'Show Debug'}
-            </Button>
+            {SHOW_DEBUG ? (
+              <Button onClick={() => setShowDebug((v) => !v)}>
+                {showDebug ? 'Hide Debug' : 'Show Debug'}
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -278,7 +291,7 @@ export function TopicSelect() {
           </div>
         ) : null}
 
-        {showDebug ? (
+        {SHOW_DEBUG && showDebug ? (
           <div className="mt-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/70">
             <div>Debug: API Base URL = {API_BASE_URL}</div>
             <div>Debug: fetched topics = {Array.isArray(topics) ? topics.length : 0}</div>
@@ -301,12 +314,20 @@ export function TopicSelect() {
         <GlassCard className="p-10 mb-6 text-center">
           <div className="text-6xl mb-4">🎤</div>
           <h2 className="text-2xl font-bold">No Debate Topics Yet</h2>
-          <p className="mt-3 text-white/60 max-w-lg mx-auto">
-            Your database is connected successfully but no topics have been created yet. Add some topics from the Admin Panel.
-          </p>
-          <div className="mt-6">
-            <Button onClick={() => navigate('/admin')}>Open Admin Panel</Button>
-          </div>
+          {role === 'admin' ? (
+            <>
+              <p className="mt-3 text-white/60 max-w-lg mx-auto">
+                No topics have been created yet. Add some from the Admin Panel.
+              </p>
+              <div className="mt-6">
+                <Button onClick={() => navigate('/admin')}>Open Admin Panel</Button>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-white/60 max-w-lg mx-auto">
+              No topics are available yet. Please check back once an admin has added some.
+            </p>
+          )}
         </GlassCard>
       )}
 
@@ -328,11 +349,22 @@ export function TopicSelect() {
                   {list.length ? (
                     list.slice(0, 9).map((t) => (
                       <GlassCard key={t._id} className="p-4 bg-white/5 border-white/10">
-                        <div className="text-xs text-neon.cyan/80 font-semibold">{t.category}</div>
+                        <div className="text-xs text-neon-cyan/80 font-semibold">{t.category}</div>
                         <div className="mt-2 text-sm font-black leading-snug">{t.title}</div>
-                        <Button className="mt-4 w-full" onClick={() => startDebate(t._id)}>
-                          ⚔️ Start Debate
-                        </Button>
+                        {t.isLocal ? (
+                          <>
+                            <Button className="mt-4 w-full" disabled>
+                              Not available yet
+                            </Button>
+                            <div className="mt-2 text-xs text-white/50">
+                              This topic isn’t saved on the server. An admin needs to add it before it can be debated.
+                            </div>
+                          </>
+                        ) : (
+                          <Button className="mt-4 w-full" onClick={() => openSetup(t)}>
+                            ⚔️ Start Debate
+                          </Button>
+                        )}
                       </GlassCard>
                     ))
                   ) : (
@@ -347,6 +379,10 @@ export function TopicSelect() {
             </motion.div>
           ))}
       </div>
+
+      {setupTopic ? (
+        <DebateSetupDialog topic={setupTopic} onCancel={() => setSetupTopic(null)} onStart={startDebate} />
+      ) : null}
     </div>
   );
 }

@@ -16,15 +16,15 @@ const METRICS = [
 function metricGradient(metric) {
   switch (metric) {
     case 'logic':
-      return 'from-neon.cyan/45 to-neon.cyan/10';
+      return 'from-neon-cyan/45 to-neon-cyan/10';
     case 'factAccuracy':
-      return 'from-neon.purple/45 to-neon.purple/10';
+      return 'from-neon-purple/45 to-neon-purple/10';
     case 'persuasiveness':
-      return 'from-neon.pink/40 to-neon.pink/10';
+      return 'from-neon-pink/40 to-neon-pink/10';
     case 'communication':
       return 'from-white/40 to-white/10';
     default:
-      return 'from-neon.cyan/25 to-neon.pink/10';
+      return 'from-neon-cyan/25 to-neon-pink/10';
   }
 }
 
@@ -94,12 +94,12 @@ export function JudgeResults() {
   const winnerLabel = useMemo(() => {
     if (!debate?.winner) return null;
     if (debate.winner === 'user') {
-      return { text: 'You Win', color: 'text-neon.cyan', glow: 'shadow-[0_0_22px_rgba(34,211,238,0.35)]' };
+      return { text: 'You Win', color: 'text-neon-cyan', glow: 'shadow-[0_0_22px_rgba(34,211,238,0.35)]' };
     }
     if (debate.winner === 'ai') {
-      return { text: 'AI Wins', color: 'text-neon.pink', glow: 'shadow-[0_0_22px_rgba(244,114,182,0.30)]' };
+      return { text: 'AI Wins', color: 'text-neon-pink', glow: 'shadow-[0_0_22px_rgba(244,114,182,0.30)]' };
     }
-    return { text: 'Draw', color: 'text-neon.purple', glow: 'shadow-[0_0_22px_rgba(167,139,250,0.25)]' };
+    return { text: 'Draw', color: 'text-neon-purple', glow: 'shadow-[0_0_22px_rgba(167,139,250,0.25)]' };
   }, [debate?.winner]);
 
   return (
@@ -234,7 +234,7 @@ export function JudgeResults() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-xs text-white/60">Round {r.roundNumber}</div>
-                      <div className="text-xs text-neon.cyan/80 font-semibold">{r.timedOut ? 'Timed out' : 'Argument + Rebuttal'}</div>
+                      <div className="text-xs text-neon-cyan/80 font-semibold">{r.timedOut ? 'Timed out' : 'Argument + Rebuttal'}</div>
                     </div>
                     <div className="mt-3">
                       <div className="text-xs font-semibold text-white/60">Your argument</div>

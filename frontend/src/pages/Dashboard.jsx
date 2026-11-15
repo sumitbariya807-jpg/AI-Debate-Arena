@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Doughnut, Line, Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, LinearScale, CategoryScale, PointElement, LineElement, BarElement } from 'chart.js';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { fetchMyDebates } from '../api/debates';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { SectionHeader } from '../components/SectionHeader.jsx';
@@ -119,11 +120,11 @@ export function Dashboard() {
             </GlassCard>
             <GlassCard className="p-5">
               <div className="text-xs text-white/60">Wins</div>
-              <div className="mt-2 text-3xl font-black text-neon.cyan">{stats.wins}</div>
+              <div className="mt-2 text-3xl font-black text-neon-cyan">{stats.wins}</div>
             </GlassCard>
             <GlassCard className="p-5">
               <div className="text-xs text-white/60">Losses</div>
-              <div className="mt-2 text-3xl font-black text-neon.pink">{stats.losses}</div>
+              <div className="mt-2 text-3xl font-black text-neon-pink">{stats.losses}</div>
             </GlassCard>
             <GlassCard className="p-5">
               <div className="text-xs text-white/60">Win Rate</div>
@@ -198,10 +199,10 @@ export function Dashboard() {
                             <span
                               className={
                                 d.winner === 'user'
-                                  ? 'text-neon.cyan font-bold'
+                                  ? 'text-neon-cyan font-bold'
                                   : d.winner === 'ai'
-                                    ? 'text-neon.pink font-bold'
-                                    : 'text-neon.purple font-bold'
+                                    ? 'text-neon-pink font-bold'
+                                    : 'text-neon-purple font-bold'
                               }
                             >
                               {d.winner}
@@ -209,9 +210,9 @@ export function Dashboard() {
                           </td>
                           <td className="py-4 text-white/90 font-bold">{safeNumber(d.score?.overall).toFixed(1)}</td>
                           <td className="py-4">
-                            <button onClick={() => (window.location.href = `/judge/${d._id}`)} className="text-neon.cyan/90 hover:underline">
+                            <Link to={`/judge/${d._id}`} className="text-neon-cyan/90 hover:underline">
                               View
-                            </button>
+                            </Link>
                           </td>
                         </motion.tr>
                       ))

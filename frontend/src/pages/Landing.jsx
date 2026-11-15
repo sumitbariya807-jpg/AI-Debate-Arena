@@ -11,7 +11,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 function TopicPill({ title, category }) {
   return (
     <div className="flex items-center gap-2 px-3 py-2 rounded-2xl glass border border-white/10">
-      <div className="h-2 w-2 rounded-full bg-neon.cyan/80 shadow-[0_0_18px_rgba(34,211,238,.55)]" />
+      <div className="h-2 w-2 rounded-full bg-neon-cyan/80 shadow-[0_0_18px_rgba(34,211,238,.55)]" />
       <div className="text-xs">
         <div className="font-semibold text-white/90">{title}</div>
         <div className="text-[11px] text-white/55">{category}</div>
@@ -107,15 +107,15 @@ export function Landing() {
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass border border-white/10 text-xs font-semibold">
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-neon.cyan/70" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-neon.cyan/90" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-neon-cyan/70" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-neon-cyan/90" />
                 </span>
                 LIVE DEBATE ARENA • AI STREAMING • GLASS UI
               </div>
 
               <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-black leading-tight">
                 Debate an AI opponent.
-                <span className="block mt-2 bg-gradient-to-r from-neon.cyan via-neon.purple to-neon.pink bg-clip-text text-transparent">
+                <span className="block mt-2 bg-gradient-to-r from-neon-cyan via-neon-purple to-neon-pink bg-clip-text text-transparent">
                   Get judged. Improve. Win.
                 </span>
               </h1>
@@ -261,7 +261,7 @@ export function Landing() {
               transition={{ duration: 0.45, delay: idx * 0.06 }}
             >
               <GlassCard className="p-5">
-                <div className="text-xs font-semibold text-neon.cyan/80">{s.step}</div>
+                <div className="text-xs font-semibold text-neon-cyan/80">{s.step}</div>
                 <div className="mt-2 text-base font-bold">{s.title}</div>
                 <div className="mt-2 text-sm text-white/65">{s.desc}</div>
               </GlassCard>
@@ -274,7 +274,7 @@ export function Landing() {
         <div className="grid lg:grid-cols-12 gap-6 items-stretch">
           <div className="lg:col-span-7">
             <GlassCard className="p-6 h-full">
-              <div className="text-xs font-semibold text-neon.purple/80 uppercase tracking-widest">TRENDING TOPICS</div>
+              <div className="text-xs font-semibold text-neon-purple/80 uppercase tracking-widest">TRENDING TOPICS</div>
               <div className="mt-2 text-2xl font-bold">What the arena is debating right now</div>
               <div className="mt-2 text-sm text-white/65">Topics update from backend. Add more topics in Admin.</div>
 
@@ -312,7 +312,7 @@ export function Landing() {
             <GlassCard className="p-6 h-full relative overflow-hidden">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(34,211,238,.22),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(244,114,182,.18),transparent_45%)]" />
               <div className="relative">
-                <div className="text-xs font-semibold text-neon.cyan/80 uppercase tracking-widest">CTA</div>
+                <div className="text-xs font-semibold text-neon-cyan/80 uppercase tracking-widest">CTA</div>
                 <div className="mt-2 text-2xl font-bold">Ready to spar?</div>
                 <div className="mt-2 text-sm text-white/65">Sign up and enter the arena with streamed rebuttals.</div>
 

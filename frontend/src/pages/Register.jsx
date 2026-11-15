@@ -3,10 +3,12 @@ import { motion } from 'framer-motion';
 import { Button } from '../components/Button.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export function Register() {
   const { register } = useAuth();
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -20,10 +22,9 @@ export function Register() {
     setLoading(true);
     try {
       await register({ fullName, username, email, password });
-      window.location.href = '/dashboard';
+      navigate('/dashboard');
     } catch (err) {
       setError(err?.message || 'Registration failed');
-    } finally {
       setLoading(false);
     }
   }
@@ -34,9 +35,9 @@ export function Register() {
         <div className="lg:col-span-5">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
             <GlassCard className="p-6 md:p-8 relative overflow-hidden">
-              <div className="absolute -top-10 -left-10 h-40 w-40 rounded-full bg-neon.purple/15 blur-2xl" />
+              <div className="absolute -top-10 -left-10 h-40 w-40 rounded-full bg-neon-purple/15 blur-2xl" />
               <div className="relative">
-                <div className="text-xs font-semibold text-neon.purple/80 uppercase tracking-widest">Create account</div>
+                <div className="text-xs font-semibold text-neon-purple/80 uppercase tracking-widest">Create account</div>
                 <div className="mt-3 text-3xl font-black">Start debating</div>
                 <div className="mt-3 text-white/70 leading-relaxed">Build an argument archive, see your judge scores, and climb the leaderboard.</div>
                 <div className="mt-5 text-xs text-white/60">No credit card. No noise. Just debate.</div>
@@ -74,7 +75,7 @@ export function Register() {
 
                 <div className="text-sm text-white/60">
                   Already have an account?{' '}
-                  <a href="/login" className="text-neon.cyan/90 hover:underline">Login</a>
+                  <a href="/login" className="text-neon-cyan/90 hover:underline">Login</a>
                 </div>
               </form>
             </GlassCard>
