@@ -28,7 +28,7 @@ const featureItems = [
   },
   {
     title: 'AI Judge Scoring',
-    desc: 'Logic, facts, persuasiveness, and communication—then a clear winner.',
+    desc: 'Logic, facts, persuasiveness, communication and rebuttal—then a clear winner and feedback.',
     icon: '🏁',
   },
   {

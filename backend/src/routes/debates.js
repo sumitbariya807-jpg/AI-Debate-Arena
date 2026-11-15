@@ -6,7 +6,7 @@ import { Debate, POSITIONS, ROUND_LIMITS, ROUND_TIME_LIMITS_SEC, oppositePositio
 import { Topic } from '../models/Topic.js';
 import { isValidObjectId, validateObjectIdParam } from '../middleware/validateObjectId.js';
 import { createRateLimiter, rateLimitMiddleware } from '../utils/rateLimit.js';
-import { debateState } from '../services/debateEngine.js';
+import { debateState, completeDebate } from '../services/debateEngine.js';
 
 export const debatesRouter = Router();
 
@@ -70,23 +70,11 @@ debatesRouter.get('/:id', authMiddleware, asyncHandler(async (req, res) => {
   res.json({ debate: withState(debate) });
 }));
 
-// Complete debate → store judge scores and winner.
-// NOTE: scores still come from the client heuristic until the server-side
-// judge (Phase 3A step 4) lands. Rounds are now server-recorded.
+// End the debate and judge it on the server. The request body is ignored:
+// scores and winner are computed server-side. Idempotent — calling it again
+// returns the stored result.
 debatesRouter.post('/:id/complete', authMiddleware, asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { judgePayload } = req.body;
-
-  const debate = await Debate.findById(id);
-  if (!debate) return res.status(404).json({ error: 'Debate not found' });
-  if (debate.userId.toString() !== req.user.sub) return res.status(403).json({ error: 'Forbidden' });
-  if (effectiveStatus(debate) === 'completed') return res.status(409).json({ error: 'Debate already completed' });
-
-  debate.score = judgePayload?.score;
-  debate.winner = judgePayload?.winner;
-  debate.status = 'completed';
-  debate.completedAt = new Date();
-
-  await debate.save();
-  res.json({ ok: true, debate: withState(debate) });
+  const { debate, alreadyCompleted } = await completeDebate({ debateId: req.params.id, userId: req.user.sub });
+  await debate.populate('topicId');
+  res.json({ ok: true, alreadyCompleted, debate: withState(debate) });
 }));

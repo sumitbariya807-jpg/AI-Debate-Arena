@@ -6,7 +6,6 @@ import { Button } from '../components/Button.jsx';
 import { Spinner } from '../components/Spinner.jsx';
 import { TextArea } from '../components/TextArea.jsx';
 import { createDebateSocket, argumentMessage, timeoutMessage } from '../lib/wsDebate';
-import { judgeDebate } from '../lib/scoreJudge';
 
 const MAX_ARGUMENT_CHARS = 2000; // matches backend/src/services/ai/opponent.js
 
@@ -176,9 +175,9 @@ export function DebateArena() {
   async function endDebate() {
     if (!debate || !isActive || aiStreaming) return;
     setEnding(true);
+    setWsError(null);
     try {
-      const judge = judgeDebate({ rounds: debate.rounds || [] });
-      await completeDebate(debate._id, { judgePayload: judge });
+      await completeDebate(debate._id);
       cleanupWs();
       window.location.href = `/judge/${debate._id}`;
     } catch (e) {
@@ -299,8 +298,13 @@ export function DebateArena() {
                     <Button disabled={!canSubmit || arg.trim().length < 3} onClick={submitArgument} className="w-full">
                       {aiStreaming ? 'AI replying…' : 'Submit'}
                     </Button>
-                    <Button variant="ghost" onClick={endDebate} disabled={!isActive || aiStreaming || ending}>
-                      {ending ? 'Ending…' : 'End Debate'}
+                    <Button
+                      variant="ghost"
+                      onClick={endDebate}
+                      disabled={!isActive || aiStreaming || ending || roundsPlayed === 0}
+                      title={roundsPlayed === 0 ? 'Play at least one round first' : undefined}
+                    >
+                      {ending ? 'Judging…' : 'End Debate'}
                     </Button>
                   </div>
                 </div>
@@ -334,8 +338,8 @@ export function DebateArena() {
             <GlassCard className="p-5">
               <div className="text-sm font-bold">Judge Preview</div>
               <div className="mt-3 text-sm text-white/70 leading-relaxed">
-                When you end the debate, your rounds are scored 0–10 for logic, fact accuracy, persuasiveness and communication.
-                (Scoring currently uses a simple heuristic; AI judging is coming next.)
+                When you end the debate, the judge scores you and the AI 0–10 on logic, fact accuracy, persuasiveness,
+                communication and rebuttal, picks a winner, and gives you feedback. Missed rounds count against you.
               </div>
               <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div className="text-xs text-white/60">Rounds played</div>

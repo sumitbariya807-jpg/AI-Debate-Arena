@@ -5,13 +5,36 @@ export const DEBATE_STATUSES = ['active', 'completed', 'abandoned'];
 export const ROUND_LIMITS = { min: 1, max: 5, default: 3 };
 export const ROUND_TIME_LIMITS_SEC = { min: 30, max: 600, default: 120 };
 
+// The five judged criteria (0–10 each). Older debates have no `rebuttal`.
+export const CRITERIA = ['logic', 'factAccuracy', 'persuasiveness', 'communication', 'rebuttal'];
+
 const ScoreSchema = new mongoose.Schema(
   {
     logic: { type: Number, min: 0, max: 10 },
     factAccuracy: { type: Number, min: 0, max: 10 },
     persuasiveness: { type: Number, min: 0, max: 10 },
     communication: { type: Number, min: 0, max: 10 },
+    rebuttal: { type: Number, min: 0, max: 10 },
     overall: { type: Number, min: 0, max: 10 },
+  },
+  { _id: false }
+);
+
+const JudgeSchema = new mongoose.Schema(
+  {
+    // 'gemini' = AI judge; 'heuristic' = deterministic fallback (text-pattern scoring)
+    source: { type: String, enum: ['gemini', 'heuristic'], required: true },
+    model: { type: String, default: null },
+    // Why the heuristic was used (e.g. not_configured, timeout, invalid_output)
+    fallbackReason: { type: String, default: null },
+    summary: { type: String, default: '' },
+    strengths: { type: [String], default: [] },
+    improvements: { type: [String], default: [] },
+    roundFeedback: {
+      type: [{ roundNumber: Number, comment: String, _id: false }],
+      default: [],
+    },
+    judgedAt: { type: Date, default: Date.now },
   },
   { _id: false }
 );
@@ -53,9 +76,12 @@ const DebateSchema = new mongoose.Schema(
 
     rounds: { type: [RoundSchema], default: [] },
 
-    // Stored judge result
+    // Stored judge result. `score` is the user's scorecard (used by the
+    // dashboard and leaderboard); `aiScore` is the AI opponent's.
     score: { type: ScoreSchema, default: null },
+    aiScore: { type: ScoreSchema, default: null },
     winner: { type: String, enum: ['user', 'ai', 'draw'], default: null },
+    judge: { type: JudgeSchema, default: null },
 
     completedAt: { type: Date, default: null },
   },

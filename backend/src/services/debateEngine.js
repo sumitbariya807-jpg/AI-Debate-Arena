@@ -5,6 +5,7 @@ import { Debate, roundDeadline, effectiveStatus } from '../models/Debate.js';
 import { Topic } from '../models/Topic.js';
 import { isValidObjectId } from '../middleware/validateObjectId.js';
 import { generateRebuttal, MAX_ARGUMENT_CHARS } from './ai/opponent.js';
+import { judgeDebate } from './ai/judge.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
 
 // Network/rendering slack on top of the round timer before a round counts as late.
@@ -25,6 +26,8 @@ export class EngineError extends Error {
 // One in-flight AI turn per debate (per process). Stops double-submits from
 // triggering two Gemini calls; the DB update below is the real guard.
 const inFlight = new Set();
+// Debates currently being judged (blocks new rounds and duplicate judging).
+const judging = new Set();
 
 export function debateState(debate, now = Date.now()) {
   const status = effectiveStatus(debate);
@@ -69,6 +72,7 @@ export async function playRound({ debateId, userId, argument = '', forfeit = fal
   }
 
   if (inFlight.has(debateId)) throw new EngineError('BUSY', 'The AI is still replying to your last argument', 409);
+  if (judging.has(debateId)) throw new EngineError('DEBATE_CLOSED', 'This debate is being judged', 409);
 
   const limit = argumentLimiter.hit(userId, now());
   if (!limit.ok) {
@@ -133,8 +137,65 @@ export async function playRound({ debateId, userId, argument = '', forfeit = fal
   }
 }
 
+/**
+ * End a debate and judge it on the server. Idempotent: completing an
+ * already-completed debate returns the stored result unchanged. The client
+ * supplies no scores.
+ * @returns {Promise<{debate, alreadyCompleted: boolean}>}
+ */
+export async function completeDebate({ debateId, userId, _judge = judgeDebate }) {
+  if (!isValidObjectId(debateId)) throw new EngineError('INVALID', 'Invalid debateId');
+  const debate = await Debate.findById(debateId);
+  if (!debate) throw new EngineError('NOT_FOUND', 'Debate not found', 404);
+  if (debate.userId.toString() !== userId) throw new EngineError('FORBIDDEN', 'Not your debate', 403);
+  if (effectiveStatus(debate) === 'completed') return { debate, alreadyCompleted: true };
+  if (effectiveStatus(debate) !== 'active') throw new EngineError('DEBATE_CLOSED', 'This debate has ended', 409);
+  if (!debate.rounds?.length) throw new EngineError('NO_ROUNDS', 'Play at least one round before ending the debate', 409);
+  if (inFlight.has(debateId)) throw new EngineError('BUSY', 'Wait for the AI to finish replying before ending the debate', 409);
+  if (judging.has(debateId)) throw new EngineError('BUSY', 'This debate is already being judged', 409);
+
+  judging.add(debateId);
+  try {
+    const topic = await Topic.findById(debate.topicId).lean();
+    const result = await _judge({ topic, debate });
+    const roundsJudged = debate.rounds.length;
+
+    // Atomic: only the first completion wins, and only if no round was
+    // added while the judge was running.
+    const updated = await Debate.findOneAndUpdate(
+      {
+        _id: debate._id,
+        userId: debate.userId,
+        status: { $in: ['active', null] },
+        completedAt: null,
+        rounds: { $size: roundsJudged },
+      },
+      {
+        $set: {
+          score: result.score,
+          aiScore: result.aiScore,
+          winner: result.winner,
+          judge: result.judge,
+          status: 'completed',
+          completedAt: new Date(),
+        },
+      },
+      { new: true, runValidators: true }
+    );
+    if (updated) return { debate: updated, alreadyCompleted: false };
+
+    // Lost a race: if someone else completed it, return their result.
+    const current = await Debate.findById(debateId);
+    if (current && effectiveStatus(current) === 'completed') return { debate: current, alreadyCompleted: true };
+    throw new EngineError('CONFLICT', 'Debate changed while it was being judged; please try again', 409);
+  } finally {
+    judging.delete(debateId);
+  }
+}
+
 // Exposed for tests only
 export function _resetEngineForTests() {
   inFlight.clear();
+  judging.clear();
   argumentLimiter.reset();
 }

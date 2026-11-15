@@ -19,11 +19,9 @@ export async function fetchDebate(id) {
   return res.debate;
 }
 
-export async function completeDebate(id, { judgePayload }) {
-  const res = await apiFetch(`/api/debates/${id}/complete`, {
-    method: 'POST',
-    body: { judgePayload },
-  });
+// Ends the debate; the server judges it. Safe to call twice (returns the stored result).
+export async function completeDebate(id) {
+  const res = await apiFetch(`/api/debates/${id}/complete`, { method: 'POST', body: {} });
   return res.debate;
 }
 
