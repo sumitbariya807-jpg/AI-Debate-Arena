@@ -1,9 +1,16 @@
 pipeline {
   agent any
 
+  options {
+    timeout(time: 30, unit: 'MINUTES')
+    disableConcurrentBuilds()
+  }
+
   environment {
-    IMAGE_BACKEND = 'ai-debate-arena-backend:local'
-    IMAGE_FRONTEND = 'ai-debate-arena-frontend:local'
+    IMAGE_BACKEND = 'ai-debate-arena-backend:ci'
+    IMAGE_FRONTEND = 'ai-debate-arena-frontend:ci'
+    // Throwaway MongoDB for the database tests (one per build)
+    MONGO_CONTAINER = "ada-ci-mongo-${env.BUILD_NUMBER}"
   }
 
   stages {
@@ -11,30 +18,64 @@ pipeline {
       steps { checkout scm }
     }
 
-    stage('Install & Build') {
-      steps {
-        dir('frontend') {
-          sh 'npm install'
-          sh 'npm run build'
+    stage('Install') {
+      parallel {
+        stage('Backend deps') {
+          steps { dir('backend') { sh 'npm ci' } }
         }
-        dir('backend') {
-          sh 'npm install'
+        stage('Frontend deps') {
+          steps { dir('frontend') { sh 'npm ci' } }
         }
       }
     }
 
-    stage('Docker Build') {
+    stage('Backend tests') {
       steps {
-        sh 'docker build -t ${IMAGE_BACKEND} ./backend'
-        sh 'docker build -t ${IMAGE_FRONTEND} ./frontend'
+        // Start MongoDB on a random free host port for the database tests
+        sh 'docker run -d --rm --name "$MONGO_CONTAINER" -p 127.0.0.1::27017 mongo:7'
+        script {
+          def port = sh(script: 'docker port "$MONGO_CONTAINER" 27017/tcp | head -n1 | sed "s/.*://"', returnStdout: true).trim()
+          sh """
+            for i in \$(seq 1 30); do
+              docker exec "\$MONGO_CONTAINER" mongosh --quiet --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break
+              sleep 2
+            done
+          """
+          dir('backend') {
+            withEnv(["MONGODB_TEST_URI=mongodb://127.0.0.1:${port}"]) {
+              sh 'npm test'
+            }
+          }
+        }
+      }
+      post {
+        always { sh 'docker rm -f "$MONGO_CONTAINER" >/dev/null 2>&1 || true' }
       }
     }
 
-    stage('Smoke (basic)') {
+    stage('Frontend build') {
+      steps { dir('frontend') { sh 'npm run build' } }
+    }
+
+    stage('Docker build') {
       steps {
-        sh 'echo "Smoke check skipped: run docker compose locally for integration tests."'
+        sh 'docker build -t "$IMAGE_BACKEND" ./backend'
+        sh 'docker build -t "$IMAGE_FRONTEND" ./frontend'
+      }
+    }
+
+    stage('Smoke test') {
+      steps {
+        // Bring up the whole stack and check the backend reports a healthy DB.
+        // A throwaway JWT secret is generated for this run only.
+        sh 'JWT_SECRET="$(openssl rand -hex 32)" docker compose -p "ada-ci-$BUILD_NUMBER" up -d --build --wait'
+        sh 'curl -fsS http://localhost:3001/health'
+        sh 'curl -fsS -o /dev/null http://localhost:5173/'
+      }
+      post {
+        // compose validates JWT_SECRET even on `down`; any value works here
+        always { sh 'JWT_SECRET=teardown-only docker compose -p "ada-ci-$BUILD_NUMBER" down -v || true' }
       }
     }
   }
 }
-

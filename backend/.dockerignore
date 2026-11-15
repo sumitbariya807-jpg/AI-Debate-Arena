@@ -3,8 +3,9 @@
 .env.*
 node_modules
 _backup_before_task1
-
-
+test
+test-support
+coverage
 npm-debug.log*
 Dockerfile
 .dockerignore

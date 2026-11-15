@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import mongoose from 'mongoose';
+import { allowedOrigins } from './config/origins.js';
 
 import { authRouter } from './routes/auth.js';
 import { profileRouter } from './routes/profile.js';
@@ -14,11 +16,15 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 export function createApp() {
   const app = express();
   app.use(helmet());
-  app.use(cors({ origin: process.env.CORS_ORIGIN || '*', credentials: true }));
+  app.use(cors({ origin: allowedOrigins(), credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  // 200 only when the database is connected (used by Docker health checks)
+  app.get('/health', (_req, res) => {
+    const db = mongoose.connection.readyState === 1;
+    res.status(db ? 200 : 503).json({ ok: db, db: db ? 'connected' : 'disconnected' });
+  });
 
   app.use('/api/auth', authRouter);
   app.use('/api/profile', profileRouter);

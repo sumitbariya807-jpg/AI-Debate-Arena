@@ -1,32 +1,58 @@
+# Local full stack: MongoDB + backend + frontend.
+#   docker compose up --build
+# Frontend: http://localhost:5173   Backend: http://localhost:3001/health
+#
+# By default the backend uses the bundled `mongo` service. To use another
+# database (e.g. MongoDB Atlas) set DOCKER_MONGODB_URI in the root .env.
 services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Not published to the host. Run scripts inside the backend container, e.g.
+    #   docker compose exec backend npm run seed:topics
+
   backend:
     build:
       context: ./backend
-    ports:
-      - "3101:3001"
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      # Required; read from the root .env (or the shell). Compose stops with
+      # this message if it's missing.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env (see .env.example)}
+      MONGODB_URI: ${DOCKER_MONGODB_URI:-mongodb://mongo:27017/ai_debate_arena}
+      # Must match the address the browser uses for the frontend
+      CORS_ORIGIN: ${PUBLIC_APP_URL:-http://localhost:5173}
+      # The Atlas DNS workaround is only for mongodb+srv:// URIs; not needed here
+      DNS_SERVERS: ${DNS_SERVERS:-system}
+    ports:
+      - "3001:3001"
     depends_on:
-      - mongo
+      mongo:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
+      # Baked into the JS bundle at build time; these are addresses the
+      # BROWSER uses, so they point at the published backend port.
+      args:
+        VITE_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:3001}
+        VITE_WS_BASE_URL: ${PUBLIC_WS_URL:-ws://localhost:3001}
     ports:
-      - "5173:5173"
-    environment:
-      - VITE_WS_URL=${WS_URL}
-      - VITE_BACKEND_HTTP_URL=http://localhost:3101
+      - "5173:80"
     depends_on:
-      - backend
-
-  mongo:
-    image: mongo:7
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
+      backend:
+        condition: service_healthy
 
 volumes:
   mongo_data:
-

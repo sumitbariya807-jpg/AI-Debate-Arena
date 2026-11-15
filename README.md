@@ -1,106 +1,169 @@
 # AI Debate Arena
 
-AI Debate Arena is a production-style platform where users debate an AI opponent on predefined topics. After multiple debate rounds, an AI Judge scores logic, facts, persuasiveness, and communication (0–10 each), declares a winner, and updates a leaderboard.
+A web platform for practising debate against an AI opponent. You pick a motion and a side, argue over several timed rounds, and an AI judge scores you and the AI on five criteria, picks a winner, and gives written feedback.
+
+> Status: **Human vs AI** debates are complete and tested. Human vs Human, AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
 
 ## Features
 
-- JWT authentication (register/login/profile)
-- Futuristic dark + glassmorphism landing UI
-- Topic selection by category
-- AI Debate Room with real-time streaming responses (Gemini API, mock fallback)
-- Multi-round debate history
-- AI Judge scoring + winner calculation
-- Leaderboard + Dashboard analytics
-- Admin panel (topic management + platform stats)
-- Dockerized frontend/backend + MongoDB
-- Jenkins pipeline for CI/CD (build + dockerize + basic checks)
+- **Accounts**: register / login with JWT; passwords hashed with PBKDF2-SHA256.
+- **Topics**: categories (including custom ones) with optional descriptions; starter set via a seed script.
+- **Debate setup**: choose your side (For / Against / Random), 1–5 rounds and 1–5 minutes per round.
+- **Debate arena**: turn-based rounds over an authenticated WebSocket. The server owns the debate: it numbers rounds, enforces the round limit and per-round timer, and saves every round, so a reload never loses the transcript.
+- **AI opponent** (Gemini): argues the opposite side with the full debate so far as context. If Gemini is unavailable or no key is set, a built-in practice opponent replies instead, and the UI labels those replies.
+- **Judging**: done on the server when the debate ends; the client cannot submit scores. Both debaters are scored 0–10 on **logic, fact accuracy, persuasiveness, communication and rebuttal**, with a summary, strengths, improvements and per-round notes. If Gemini can't judge, a deterministic text-pattern heuristic is used and the results page says so.
+- **Dashboard, leaderboard, results pages.**
+- **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics.
+- **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
 
-> This repo is designed to be runnable with Docker Compose and to look like a real startup product (not a CRUD demo).
+### How the AI parts actually work
 
-## Tech Stack
+- **Replies are not token-streamed.** The server asks Gemini for a complete reply, saves it, then sends it to the browser in small chunks for a typing effect.
+- **Gemini calls** use `GEMINI_MODEL` (default `gemini-2.5-flash`), a per-attempt timeout, and retries with backoff for rate limits, server errors and timeouts. Errors are classified (`auth`, `config`, `rate_limited`, `timeout`, …) and shown in the Admin panel's AI Health card.
+- **The judge** must return JSON in a fixed shape, which the server validates. The server, not the model, computes each side's overall score (mean of the five criteria) and the winner (a gap under 0.3 is a draw).
+- **User text is fenced** in the prompts and the model is told never to follow instructions inside it.
 
-- Frontend: React (Vite) + Tailwind CSS
-- Backend: Node.js + Express + MongoDB (Mongoose)
-- Realtime: WebSocket
-- AI: Gemini API (with mock fallback when key is missing)
-- DevOps: Docker, docker-compose, Jenkinsfile
+## Tech stack
 
-## Quick Start (Docker Compose)
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite 5, Tailwind CSS 3, Framer Motion, Chart.js, React Router 6 |
+| Backend | Node.js, Express 4, Mongoose 8 (MongoDB), `ws` WebSockets, zod validation |
+| AI | Google Gemini via `@google/generative-ai` |
+| DevOps | Docker, Docker Compose, Jenkins, Node's built-in test runner |
 
-### 1) Configure environment
-Copy `.env.example` to `.env` (root):
+## Quick start (Docker Compose)
 
-```bat
-copy .env.example .env
+Requires Docker Desktop (or Docker Engine with Compose v2.24+).
+
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
 ```
 
-### 2) Start services
-From repository root:
+Edit `.env` and set at least `JWT_SECRET` (generate one with the command in the file). Add `GEMINI_API_KEY` to use the real AI. Then:
 
-```bat
+```bash
 docker compose up --build
 ```
 
-### 3) Open app
-- Frontend: http://localhost:5173
-- Backend health: http://localhost:3001/health
-- WebSocket endpoint: ws://localhost:3001/ws/debate
+- App: http://localhost:5173
+- Backend health: http://localhost:3001/health (200 when the database is connected)
 
-## Environment Variables
+The stack uses its own MongoDB container. Load the starter topics and create your first admin (register in the app first):
 
-See `.env.example`.
+```bash
+docker compose exec backend npm run seed:topics
+docker compose exec backend npm run make-admin -- <your-username-or-email>
+```
 
-Key variables:
-- `JWT_SECRET`
-- `MONGODB_URI`
-- `GEMINI_API_KEY` (optional; app falls back to mock responses when absent)
-- `PORT`
-- `NODE_ENV`
+## Local development (without Docker)
 
-## Architecture (high level)
+Requires Node.js 20+ and a MongoDB you can reach (local or Atlas).
 
-- Frontend communicates with backend via REST for auth/topics/debates/leaderboard, and via WebSocket for realtime debate.
-- Backend stores debates and scoring results in MongoDB.
-- AI Judge scoring uses Gemini (or deterministic mock fallback) to produce structured scores and winner.
+```bash
+cp .env.example .env                 # set MONGODB_URI and JWT_SECRET
+npm --prefix backend install
+npm --prefix frontend install
+npm --prefix backend run seed:topics
+npm --prefix backend run dev         # http://localhost:3001
+npm --prefix frontend run dev        # http://localhost:5173
+```
 
-### Architecture diagram description
+After registering in the app, make yourself an admin:
 
-Text description:
-1. Client Browser (React)
-2. REST API (Express) for auth, topics, debates, scoring, leaderboard, admin.
-3. WebSocket channel for streaming AI debate responses.
-4. Gemini Adapter (server-side) calling Gemini API or Mock Provider.
-5. MongoDB persistence layer (users/topics/debates/scores/leaderboard).
-6. Admin panel uses admin-protected REST endpoints.
+```bash
+npm --prefix backend run make-admin -- <username-or-email>
+```
 
-## Jenkins CI/CD (usage)
+`make-admin` also supports `--demote` and `--list`, and refuses to demote the last admin. Role changes take effect on the user's next request.
 
-- Jenkinsfile at repo root.
-- Typical pipeline:
-  - checkout
-  - install dependencies
-  - build frontend
-  - docker build backend/frontend
-  - optional smoke steps
+## Environment variables
 
-## Setup (local dev without Docker)
+All configuration lives in the root `.env` (see `.env.example`). Never commit `.env`.
 
-Not required for this task; Docker is the recommended path.
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | yes | Signs login tokens. At least 16 characters; the backend refuses to start without it. |
+| `MONGODB_URI` | yes (local dev) | MongoDB connection string. |
+| `CORS_ORIGIN` | no | Browser origin(s) allowed to call the API, comma-separated. Default `http://localhost:5173`. `*` is ignored. |
+| `PORT` | no | Backend port (default 3001). |
+| `GEMINI_API_KEY` | no | Enables the real AI opponent and judge. Without it, the labelled fallbacks are used. |
+| `GEMINI_MODEL` | no | Gemini model ID (default `gemini-2.5-flash`). |
+| `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_RETRIES` | no | Per-attempt timeout (default 20000) and retries (default 2). |
+| `DNS_SERVERS` | no | For `mongodb+srv://` URIs only: resolvers for the SRV lookup, or `system`. Default Google DNS. |
+| `DOCKER_MONGODB_URI` | no | Compose only: database for the backend container (default: bundled `mongo`). |
+| `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `PUBLIC_WS_URL` | no | Compose only: addresses the browser uses. The API/WS URLs are baked into the frontend at build time. |
 
-## Viva Questions & Answers
+## Tests
 
-**Q1: Why use WebSockets instead of polling?**
-A: The debate requires streaming updates. WebSockets provide low-latency bidirectional communication, reducing overhead and improving UX.
+Backend tests use Node's built-in test runner (no extra dependencies):
 
-**Q2: How do you secure admin endpoints?**
-A: JWT auth middleware sets `req.user`; admin endpoints validate `role === 'admin'`.
+```bash
+npm --prefix backend test
+```
 
-**Q3: How does mock fallback work?**
-A: When `GEMINI_API_KEY` is missing, the Gemini adapter returns deterministic mock responses and scores so the system remains testable.
+- Most suites run without a database, using in-memory stand-ins and real HTTP/WebSocket requests: error handling, auth, the debate engine and timer, judging, the Gemini client and prompts.
+- Two suites need MongoDB (topics + seed script, admin + roles + `make-admin`). They are skipped unless `MONGODB_TEST_URI` is set. Each uses its own temporary database and drops it afterwards:
 
-**Q4: Where are scores persisted?**
-A: After debate completion, the backend computes scores and winner and stores them as part of the debate document (and optionally derives leaderboard stats).
+```bash
+MONGODB_TEST_URI=mongodb://127.0.0.1:27017 npm --prefix backend test
+```
 
-**Q5: How do you ensure production readiness?**
-A: Input validation, consistent error responses, environment-based configuration, Dockerized runtime, and CI pipeline.
+## CI (Jenkins)
 
+`Jenkinsfile` stages: install (backend and frontend in parallel) → backend tests against a throwaway MongoDB container → frontend build → Docker image builds → smoke test (`docker compose up --wait`, then check `/health` and the frontend). The agent needs Node 20+, Docker with Compose, `curl` and `openssl`.
+
+## Architecture
+
+```
+Browser (React)
+  ├─ REST  /api/*     auth, profile, topics, debates, leaderboard, admin
+  └─ WS    /ws/debate JWT sent as a WebSocket subprotocol, checked before the connection opens
+        │
+Express app (backend/src)
+  ├─ middleware/   auth (DB-backed role check), admin guard, error handling, ObjectId validation
+  ├─ routes/       REST endpoints (zod-validated)
+  ├─ ws/debate.js  WebSocket transport: one message = one round
+  ├─ services/
+  │    ├─ debateEngine.js  rounds, timer, limits, locking, completion
+  │    └─ ai/              gemini.js (client), opponent.js, judge.js
+  └─ models/       User, Topic, Debate (rounds, scores, judge feedback embedded)
+        │
+MongoDB
+```
+
+Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backend/test/`), `frontend/` (React app), `docker-compose.yml`, `Jenkinsfile`.
+
+## Security notes
+
+- Every authenticated request re-reads the user's role from the database, so demotions and deletions apply immediately even though tokens last 7 days.
+- Debate scores are computed only on the server; `/complete` ignores the request body and can be repeated safely.
+- Rate limits: 8 arguments per minute and 20 new debates per 10 minutes per user. Limits are in-memory, per backend instance.
+- CORS is limited to `CORS_ORIGIN`; WebSocket upgrades from other origins are refused.
+- Secrets stay out of git (`.gitignore`) and out of Docker images (`.dockerignore`). Scripts and logs never print the database URI.
+
+## Known limitations
+
+- Login and registration are not rate limited yet.
+- The leaderboard ranks by average score and runs one query per user; it needs a minimum-debates rule and an aggregation pipeline.
+- AI replies are shown chunk by chunk after generation, not streamed token by token.
+- Rate limits and in-flight locks are per process; running several backend instances would need a shared store (e.g. Redis).
+
+## Roadmap
+
+1. Human vs Human debates (rooms, invites, matchmaking, reconnection)
+2. AI vs AI debates, fact-checking
+3. Mock interviews and aptitude practice
+4. Career readiness dashboard, XP, badges, leagues and Elo ratings
+
+## Viva questions
+
+**Why WebSockets instead of plain REST for rounds?** A round is a short conversation: the client sends an argument and the server pushes the AI's reply back in pieces, plus errors such as "round timer expired". A persistent socket gives the server a channel to push those events without polling. Debate state still lives in MongoDB, so REST is used to load and reload it.
+
+**How are admin endpoints protected?** The JWT proves who the user is; the middleware then loads the user from MongoDB and uses the stored role. `requireAdmin` checks that role. The token's own role claim is ignored, so a demoted admin loses access on their next request.
+
+**Can a user fake their score?** No. Ending a debate calls `POST /api/debates/:id/complete` with no scores. The server judges the saved transcript and stores the result atomically, and a repeat call returns the stored result.
+
+**What happens if Gemini is down?** The opponent falls back to a built-in practice reply and the judge to a deterministic heuristic. Both are labelled in the UI, and the reason is recorded and shown in the Admin panel's AI Health card.
+
+**How is the round timer enforced?** The server stores when each round started and computes the deadline. Late arguments (beyond a 5-second grace period) are recorded as timed-out rounds; the browser's countdown is only a display synced to the server clock.

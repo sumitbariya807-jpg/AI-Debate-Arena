@@ -9,7 +9,7 @@
     "start": "node src/index.js",
     "seed:topics": "node scripts/seed-topics.mjs",
     "make-admin": "node scripts/make-admin.mjs",
-    "test": "echo ",
+    "test": "node --test --test-reporter=spec",
     "lint": "echo "
   },
   "dependencies": {

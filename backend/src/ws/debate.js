@@ -19,6 +19,7 @@ import { User } from '../models/User.js';
 import { isValidObjectId } from '../middleware/validateObjectId.js';
 import { playRound, EngineError } from '../services/debateEngine.js';
 import { MAX_ARGUMENT_CHARS } from '../services/ai/opponent.js';
+import { allowedOrigins } from '../config/origins.js';
 
 export const WS_PROTOCOL = 'debate-v1';
 const TOKEN_PREFIX = 'jwt.';
@@ -39,10 +40,8 @@ function tokenFromRequest(req) {
 }
 
 function allowedOrigin(origin) {
-  const configured = process.env.CORS_ORIGIN;
-  if (!configured || configured === '*') return true;
   if (!origin) return true; // non-browser clients (tests, CLI) send no Origin
-  return configured.split(',').map((o) => o.trim()).includes(origin);
+  return allowedOrigins().includes(origin);
 }
 
 // Async verifyClient: reject the upgrade with an HTTP status instead of
