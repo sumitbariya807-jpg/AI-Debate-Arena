@@ -141,6 +141,8 @@ export function DebateArena() {
           setNotice(data.lateArgumentDiscarded
             ? 'Your argument arrived after the round timer ran out, so this round was recorded as timed out.'
             : 'Time ran out for this round, so the AI took its turn.');
+        } else if (data.aiFallback === 'not_configured') {
+          setNotice('No AI key is configured on the server, so replies come from the offline practice opponent.');
         } else if (data.aiFallback) {
           setNotice('The AI service was unavailable, so this reply came from the offline practice opponent.');
         }
