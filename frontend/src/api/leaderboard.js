@@ -1,7 +1,6 @@
 import { apiFetch } from './client';
 
+// Returns { leaderboard, minDebates, unrankedPlayers }
 export async function fetchLeaderboard() {
-  const res = await apiFetch('/api/leaderboard', { method: 'GET' });
-  return res.leaderboard;
+  return apiFetch('/api/leaderboard', { method: 'GET' });
 }
-

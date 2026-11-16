@@ -138,14 +138,18 @@ Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backen
 
 - Every authenticated request re-reads the user's role from the database, so demotions and deletions apply immediately even though tokens last 7 days.
 - Debate scores are computed only on the server; `/complete` ignores the request body and can be repeated safely.
-- Rate limits: 8 arguments per minute and 20 new debates per 10 minutes per user. Limits are in-memory, per backend instance.
+- Rate limits (in-memory, per backend instance):
+  - Login: 10 attempts per 15 minutes per account name, and 30 per 15 minutes per IP.
+  - Registration: 10 per hour per IP.
+  - Debates: 8 arguments per minute and 20 new debates per 10 minutes per user.
+- Passwords: PBKDF2-SHA256 (120k iterations) hashed off the main thread. Checks are constant-time, and logins for unknown accounts take as long as wrong passwords, so timing doesn't reveal which accounts exist.
 - CORS is limited to `CORS_ORIGIN`; WebSocket upgrades from other origins are refused.
 - Secrets stay out of git (`.gitignore`) and out of Docker images (`.dockerignore`). Scripts and logs never print the database URI.
 
 ## Known limitations
 
-- Login and registration are not rate limited yet.
-- The leaderboard ranks by average score and runs one query per user; it needs a minimum-debates rule and an aggregation pipeline.
+- Per-IP limits see the address that connects to the backend. Behind a reverse proxy, or through Docker Desktop's port forwarding, many users can share one address; configure Express `trust proxy` for a real deployment.
+- The leaderboard needs 3 completed debates to rank a player and is ordered by average score, then wins. There's no Elo rating yet.
 - AI replies are shown chunk by chunk after generation, not streamed token by token.
 - Rate limits and in-flight locks are per process; running several backend instances would need a shared store (e.g. Redis).
 
