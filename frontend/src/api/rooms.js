@@ -6,6 +6,12 @@ export async function createRoom({ topicId, position, maxRounds, turnTimeLimitSe
   return res.room;
 }
 
+// Quick match: pairs you with someone already waiting, or opens a room and waits.
+// topicId null/undefined = any topic. Returns { room, matched }.
+export async function quickMatch(topicId) {
+  return apiFetch('/api/rooms/quick', { method: 'POST', body: topicId ? { topicId } : {} });
+}
+
 export async function joinRoom(code) {
   const res = await apiFetch('/api/rooms/join', { method: 'POST', body: { code } });
   return res.room;

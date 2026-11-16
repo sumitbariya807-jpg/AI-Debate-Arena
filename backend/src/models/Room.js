@@ -15,6 +15,9 @@ export const SIDES = ['for', 'against'];
 export const ROOM_ROUND_LIMITS = { min: 1, max: 5, default: 3 };
 export const ROOM_TURN_TIME_SEC = { min: 30, max: 600, default: 120 };
 export const ROOM_WAITING_TTL_MS = 30 * 60_000; // unjoined rooms disappear after 30 min
+export const QUICK_MATCH_TTL_MS = 10 * 60_000; // unanswered quick-match searches end after 10 min
+// Quick matches use one standard format so players aren't split across settings.
+export const QUICK_MATCH_FORMAT = { maxRounds: 3, turnTimeLimitSec: 120 };
 export const MAX_TURN_CHARS = 2000;
 
 const ScoreSchema = new mongoose.Schema(
@@ -42,6 +45,8 @@ const TurnSchema = new mongoose.Schema(
 const RoomSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true },
+    // true = opened by Quick match: any player looking for a match may join it.
+    quickMatch: { type: Boolean, default: false },
 
     // Topic is copied at creation so the room stays readable if the topic is edited or deleted.
     topicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Topic', required: true },
@@ -87,6 +92,8 @@ const RoomSchema = new mongoose.Schema(
 );
 
 RoomSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Finding the oldest open quick-match room (optionally for one topic)
+RoomSchema.index({ quickMatch: 1, status: 1, topicId: 1, createdAt: 1 });
 
 export const Room = mongoose.model('Room', RoomSchema);
 

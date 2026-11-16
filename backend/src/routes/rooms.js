@@ -4,7 +4,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { User } from '../models/User.js';
 import { SIDES, ROOM_ROUND_LIMITS, ROOM_TURN_TIME_SEC } from '../models/Room.js';
-import { createRoom, joinRoom, getRoomForUser, leaveRoom, roomState } from '../services/roomEngine.js';
+import { createRoom, joinRoom, getRoomForUser, leaveRoom, roomState, quickMatch } from '../services/roomEngine.js';
 import { createRateLimiter, rateLimitMiddleware } from '../utils/rateLimit.js';
 
 export const roomsRouter = Router();
@@ -12,6 +12,7 @@ roomsRouter.use(authMiddleware);
 
 const createLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 10 });
 const joinLimiter = createRateLimiter({ windowMs: 60_000, max: 20 }); // also slows code guessing
+const quickLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 20 });
 
 const createSchema = z.object({
   topicId: z.string(),
@@ -35,7 +36,15 @@ roomsRouter.post('/', rateLimitMiddleware(createLimiter, { message: 'Too many ro
   res.status(201).json({ room: roomState(room, req.user.sub) });
 }));
 
-roomsRouter.post('/join', rateLimitMiddleware(joinLimiter, { message: 'Too many join attempts. Please wait a minute.' }), asyncHandler(async (req, res) => {
+// Quick match: join someone already waiting, or open a room and wait.
+// Body: { topicId? } — omit for any topic. Format is fixed (QUICK_MATCH_FORMAT).
+roomsRouter.post('/quick', rateLimitMiddleware(quickLimiter, { message: 'Too many quick-match searches. Please wait a few minutes.' }), asyncHandler(async (req, res) => {
+  const topicId = req.body?.topicId ? String(req.body.topicId) : null;
+  const { room, matched } = await quickMatch({ userId: req.user.sub, username: await username(req.user.sub), topicId });
+  res.status(matched ? 200 : 201).json({ room: roomState(room, req.user.sub), matched });
+}));
+
+roomsRouter.post('/join',rateLimitMiddleware(joinLimiter, { message: 'Too many join attempts. Please wait a minute.' }), asyncHandler(async (req, res) => {
   const code = String(req.body?.code ?? '');
   const room = await joinRoom({ code, userId: req.user.sub, username: await username(req.user.sub) });
   res.json({ room: roomState(room, req.user.sub) });

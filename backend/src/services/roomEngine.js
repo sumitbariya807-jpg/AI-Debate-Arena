@@ -7,6 +7,8 @@ import { EventEmitter } from 'events';
 import {
   Room,
   ROOM_WAITING_TTL_MS,
+  QUICK_MATCH_TTL_MS,
+  QUICK_MATCH_FORMAT,
   MAX_TURN_CHARS,
   totalTurns,
   sideOfTurn,
@@ -60,6 +62,7 @@ export function roomState(room, viewerId, now = Date.now()) {
   return {
     code: doc.code,
     status: doc.status,
+    quickMatch: Boolean(doc.quickMatch),
     topic: { id: String(doc.topicId), title: doc.topicTitle, category: doc.topicCategory, description: doc.topicDescription },
     players: { for: playerOn(doc, 'for'), against: playerOn(doc, 'against') },
     you,
@@ -85,7 +88,7 @@ export function roomState(room, viewerId, now = Date.now()) {
   };
 }
 
-export async function createRoom({ userId, username, topicId, position, maxRounds, turnTimeLimitSec, now = Date.now() }) {
+export async function createRoom({ userId, username, topicId, position, maxRounds, turnTimeLimitSec, quickMatch = false, now = Date.now() }) {
   if (!isValidObjectId(topicId)) throw new EngineError('INVALID', 'Invalid topicId');
   const topic = await Topic.findById(topicId).lean();
   if (!topic) throw new EngineError('NOT_FOUND', 'Topic not found', 404);
@@ -103,7 +106,8 @@ export async function createRoom({ userId, username, topicId, position, maxRound
         hostPosition: position,
         maxRounds,
         turnTimeLimitSec,
-        expiresAt: new Date(now + ROOM_WAITING_TTL_MS),
+        quickMatch,
+        expiresAt: new Date(now + (quickMatch ? QUICK_MATCH_TTL_MS : ROOM_WAITING_TTL_MS)),
       });
     } catch (err) {
       if (err?.code !== 11000) throw err; // code collision: try another
@@ -138,6 +142,94 @@ export async function joinRoom({ code, userId, username, now = Date.now() }) {
   if (current && sideOf(current, userId)) return current;
   if (current?.status === 'waiting') throw new EngineError('CONFLICT', 'Someone joined at the same moment; try again', 409);
   throw new EngineError('ROOM_FULL', 'This room already has two players', 409);
+}
+
+// ------------------------------------------------------------- quick match
+
+const openQuickRooms = (userId, topicId) => ({
+  quickMatch: true,
+  status: 'waiting',
+  guestId: null,
+  hostId: { $ne: userId },
+  ...(topicId ? { topicId } : {}),
+});
+
+async function randomTopicId() {
+  const [t] = await Topic.aggregate([{ $sample: { size: 1 } }, { $project: { _id: 1 } }]);
+  if (!t) throw new EngineError('NOT_FOUND', 'There are no topics to debate yet', 404);
+  return String(t._id);
+}
+
+/** Cancel a waiting room only if nobody has joined it. Returns true if cancelled. */
+async function cancelIfStillWaiting(roomId, now) {
+  const res = await Room.updateOne(
+    { _id: roomId, status: 'waiting', guestId: null },
+    { $set: { status: 'cancelled', expiresAt: null, completedAt: new Date(now) } }
+  );
+  return res.modifiedCount === 1;
+}
+
+/** Join the oldest open quick-match room from someone else, if any. */
+async function joinOldestOpen({ userId, username, topicId, olderThan, now }) {
+  const filter = openQuickRooms(userId, topicId);
+  if (olderThan) filter._id = { $lt: olderThan };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const candidate = await Room.findOne(filter).sort({ _id: 1 }).select('code');
+    if (!candidate) return null;
+    try {
+      return await joinRoom({ code: candidate.code, userId, username, now });
+    } catch (err) {
+      if (err?.code === 'ROOM_FULL' || err?.code === 'CONFLICT') continue; // someone beat us; try the next one
+      throw err;
+    }
+  }
+  return null;
+}
+
+/**
+ * Pair the user with another player looking for a match, or open a
+ * quick-match room and wait. topicId = null means any topic.
+ * Returns { room, matched } where matched means the debate has started.
+ *
+ * Simultaneous searches: after opening a room, the user looks for an open
+ * room with a smaller _id from someone else. Of any two such rooms exactly
+ * one is "older", so exactly one player moves into the other's room —
+ * they never both wait and never cross over.
+ */
+export async function quickMatch({ userId, username, topicId = null, now = Date.now() }) {
+  if (topicId && !isValidObjectId(topicId)) throw new EngineError('INVALID', 'Invalid topicId');
+  if (topicId && !(await Topic.exists({ _id: topicId }))) throw new EngineError('NOT_FOUND', 'Topic not found', 404);
+
+  // Already searching: keep the same room (pressing the button twice is harmless).
+  const existing = await Room.findOne({ quickMatch: true, status: 'waiting', hostId: userId });
+  if (existing) return { room: existing, matched: false };
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const joined = await joinOldestOpen({ userId, username, topicId, now });
+    if (joined) return { room: joined, matched: true };
+
+    const mine = await createRoom({
+      userId,
+      username,
+      topicId: topicId || (await randomTopicId()),
+      position: Math.random() < 0.5 ? 'for' : 'against',
+      ...QUICK_MATCH_FORMAT,
+      quickMatch: true,
+      now,
+    });
+
+    // Did someone open a room at the same moment? The newer room moves.
+    const older = await Room.exists({ ...openQuickRooms(userId, topicId), _id: { $lt: mine._id } });
+    if (!older) return { room: mine, matched: false };
+    if (!(await cancelIfStillWaiting(mine._id, now))) {
+      // Someone joined our room in the meantime: we're matched.
+      return { room: await Room.findById(mine._id), matched: true };
+    }
+    const moved = await joinOldestOpen({ userId, username, topicId, olderThan: mine._id, now });
+    if (moved) return { room: moved, matched: true };
+    // The older room filled up first; start over.
+  }
+  throw new EngineError('CONFLICT', 'Matchmaking is busy, please try again', 409);
 }
 
 /** Read access: players only. */

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchTopics } from '../api/topics';
 import { createDebate } from '../api/debates';
-import { createRoom } from '../api/rooms';
+import { createRoom, quickMatch } from '../api/rooms';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Button } from '../components/Button.jsx';
@@ -24,6 +24,25 @@ export function TopicSelect() {
   const [q, setQ] = useState(() => searchParams.get('prefill') || '');
   const [showEmptyCategories, setShowEmptyCategories] = useState(false);
   const [setupTopic, setSetupTopic] = useState(null);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState(null);
+
+  // Quick match on any topic, straight from the page header.
+  async function quickMatchAny() {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    setQuickBusy(true);
+    setQuickError(null);
+    try {
+      const { room } = await quickMatch(null);
+      navigate(`/room/${room.code}`);
+    } catch (e) {
+      setQuickError(e?.message || 'Could not start quick match');
+      setQuickBusy(false);
+    }
+  }
 
   const loadTopics = useCallback(async (isMounted = () => true) => {
     setLoading(true);
@@ -67,6 +86,12 @@ export function TopicSelect() {
 
   // Errors propagate to the dialog, which shows them.
   async function startDebate({ opponent, position, maxRounds, roundTimeLimitSec }) {
+    if (opponent === 'random') {
+      const { room } = await quickMatch(setupTopic._id);
+      setSetupTopic(null);
+      navigate(`/room/${room.code}`);
+      return;
+    }
     if (opponent === 'friend') {
       const room = await createRoom({ topicId: setupTopic._id, position, maxRounds, turnTimeLimitSec: roundTimeLimitSec });
       setSetupTopic(null);
@@ -100,6 +125,9 @@ export function TopicSelect() {
               <Button variant="ghost" onClick={() => loadTopics()} disabled={loading}>
                 🔄 Refresh
               </Button>
+              <Button onClick={quickMatchAny} disabled={quickBusy} title="Debate the next player looking for a match, on any topic">
+                {quickBusy ? 'Searching…' : '⚡ Quick match'}
+              </Button>
               <Button variant="ghost" onClick={() => navigate(isAuthenticated ? '/join' : '/login')}>
                 👥 Join a room
               </Button>
@@ -112,6 +140,7 @@ export function TopicSelect() {
               : `${filtered.length} topic${filtered.length === 1 ? '' : 's'} ${q.trim() ? 'match your search' : 'available'}`}
             {!isAdmin && !loading ? ' · Can’t find a topic? Ask an admin to add it.' : null}
           </div>
+          {quickError ? <div className="mt-2 text-sm text-red-200">{quickError}</div> : null}
         </GlassCard>
       </motion.div>
 

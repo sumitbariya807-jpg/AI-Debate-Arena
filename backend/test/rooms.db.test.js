@@ -238,6 +238,95 @@ describe('Human vs Human rooms (real MongoDB)', { skip: skipReason }, () => {
     });
   });
 
+  describe('quick match', () => {
+    let otherTopicId;
+    const quick = (u, topic) => api('POST', '/api/rooms/quick', u, topic ? { topicId: String(topic) } : {});
+    const mk = (name) => User.create({ username: name, email: `${name}@example.test`, passwordHash: 'x' });
+    const reset = () => Room.deleteMany({ quickMatch: true });
+
+    before(async () => {
+      otherTopicId = (await Topic.create({ category: 'Tech', title: 'Should coding be compulsory?' }))._id;
+    });
+
+    it('opens a searching room when nobody is waiting, then pairs the next player', async () => {
+      await reset();
+      const [a, b] = [await mk('qm_a'), await mk('qm_b')];
+      const first = await quick(a);
+      assert.equal(first.status, 201);
+      assert.equal(first.body.matched, false);
+      assert.equal(first.body.room.status, 'waiting');
+      assert.equal(first.body.room.quickMatch, true);
+      assert.equal(first.body.room.maxRounds, 3);
+      assert.equal(first.body.room.turnTimeLimitSec, 120);
+      const ttl = new Date(first.body.room.expiresAt) - Date.now();
+      assert.ok(ttl > 9 * 60_000 && ttl <= 10 * 60_000, 'quick searches give up after 10 minutes');
+
+      const second = await quick(b);
+      assert.equal(second.status, 200);
+      assert.equal(second.body.matched, true);
+      assert.equal(second.body.room.code, first.body.room.code);
+      assert.equal(second.body.room.status, 'active');
+      assert.notEqual(second.body.room.you, first.body.room.you, 'players get opposite sides');
+    });
+
+    it('returns the same search if pressed twice', async () => {
+      await reset();
+      const c = await mk('qm_c');
+      const one = await quick(c);
+      const two = await quick(c);
+      assert.equal(two.body.room.code, one.body.room.code);
+      assert.equal(await Room.countDocuments({ quickMatch: true, status: 'waiting' }), 1);
+    });
+
+    it('respects a chosen topic; "any topic" matches anyone', async () => {
+      await reset();
+      const [d, e, f] = [await mk('qm_d'), await mk('qm_e'), await mk('qm_f')];
+      const onTopic = await quick(d, topicId);
+      assert.equal(onTopic.body.room.topic.id, String(topicId));
+      const otherTopic = await quick(e, otherTopicId);
+      assert.equal(otherTopic.body.matched, false, 'different topic: no match');
+      const any = await quick(f);
+      assert.equal(any.body.matched, true);
+      assert.equal(any.body.room.code, onTopic.body.room.code, 'any-topic joins the oldest open search');
+    });
+
+    it('pairs two players who press at the same moment instead of leaving both waiting', async () => {
+      for (let i = 0; i < 5; i++) {
+        await reset();
+        const [x, y] = [await mk(`qm_x${i}`), await mk(`qm_y${i}`)];
+        const [rx, ry] = await Promise.all([quick(x), quick(y)]);
+        assert.equal(rx.body.room.code === ry.body.room.code || rx.body.matched || ry.body.matched, true);
+        const rooms = await Room.find({ quickMatch: true, status: { $in: ['waiting', 'active'] } });
+        assert.equal(rooms.length, 1, `run ${i}: exactly one live room`);
+        assert.equal(rooms[0].status, 'active', `run ${i}: and it has started`);
+      }
+    });
+
+    it('with three simultaneous players, two are paired and one keeps searching', async () => {
+      await reset();
+      const players = [await mk('qm_t1'), await mk('qm_t2'), await mk('qm_t3')];
+      await Promise.all(players.map((p) => quick(p)));
+      assert.equal(await Room.countDocuments({ quickMatch: true, status: 'active' }), 1);
+      assert.equal(await Room.countDocuments({ quickMatch: true, status: 'waiting' }), 1);
+    });
+
+    it('stopping a search cancels it; the next player opens a new one', async () => {
+      await reset();
+      const [g, h] = [await mk('qm_g'), await mk('qm_h')];
+      const s = await quick(g);
+      const stop = await api('POST', `/api/rooms/${s.body.room.code}/leave`, g);
+      assert.equal(stop.body.room.status, 'cancelled');
+      const next = await quick(h);
+      assert.equal(next.body.matched, false);
+      assert.notEqual(next.body.room.code, s.body.room.code);
+    });
+
+    it('validates the topic', async () => {
+      assert.equal((await quick(users.stranger, 'nope')).status, 400);
+      assert.equal((await quick(users.stranger, '6af9bc131ecf7c2757683b5e')).status, 404);
+    });
+  });
+
   describe('leaving', () => {
     it('host leaving a waiting room cancels it', async () => {
       const { code } = (await create(users.host)).body.room;

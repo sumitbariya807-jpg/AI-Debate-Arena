@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { fetchRoom, joinRoom, leaveRoom } from '../api/rooms';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { fetchRoom, joinRoom, leaveRoom, quickMatch } from '../api/rooms';
 import { connectRoom } from '../lib/roomSocket';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
@@ -58,6 +58,7 @@ export function RoomPage() {
   const { code: rawCode } = useParams();
   const code = String(rawCode || '').toUpperCase();
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [room, setRoom] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -126,10 +127,25 @@ export function RoomPage() {
     }
   }
 
+  // Start a new quick-match search (any topic) and move to its room.
+  async function searchAgain(topicId = null) {
+    setError(null);
+    try {
+      const { room: next } = await quickMatch(topicId);
+      setRoom(null);
+      navigate(`/room/${next.code}`);
+    } catch (e) {
+      setError(e?.message || 'Could not start a new search');
+    }
+  }
+
   async function onLeave() {
     const waiting = room.status === 'waiting';
-    const msg = waiting ? 'Cancel this room? Your code will stop working.' : 'Forfeit this debate? Your opponent will win.';
-    if (!window.confirm(msg)) return;
+    // Stopping a quick-match search needs no confirmation: nothing is lost.
+    if (!(waiting && room.quickMatch)) {
+      const msg = waiting ? 'Cancel this room? Your code will stop working.' : 'Forfeit this debate? Your opponent will win.';
+      if (!window.confirm(msg)) return;
+    }
     try {
       applyRoom(await leaveRoom(code));
     } catch (e) {
@@ -206,7 +222,7 @@ export function RoomPage() {
           </div>
           {you && ['waiting', 'active'].includes(room.status) ? (
             <Button variant="ghost" onClick={onLeave}>
-              {room.status === 'waiting' ? 'Cancel room' : 'Forfeit'}
+              {room.status === 'waiting' ? (room.quickMatch ? 'Stop searching' : 'Cancel room') : 'Forfeit'}
             </Button>
           ) : null}
         </div>
@@ -245,8 +261,44 @@ export function RoomPage() {
         </GlassCard>
       ) : null}
 
-      {/* Waiting for opponent */}
-      {you && room.status === 'waiting' ? (
+      {/* Quick match: searching for an opponent */}
+      {you && room.status === 'waiting' && room.quickMatch ? (
+        <GlassCard className="p-6 text-center">
+          {expiresLeft === 0 ? (
+            <>
+              <div className="text-lg font-bold">No opponent found this time</div>
+              <p className="mt-2 text-white/70">Nobody else was looking for a match. Try again, or debate the AI instead.</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button onClick={() => searchAgain(null)}>Search again (any topic)</Button>
+                <Link to="/topics">
+                  <Button variant="ghost">Back to topics</Button>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="inline-flex items-center gap-3 text-lg font-bold">
+                <Spinner /> Looking for an opponent…
+              </div>
+              <div className="mt-2 text-sm text-white/60">
+                Searching for{' '}
+                {formatSeconds(Math.max(0, Math.floor((now + clockOffset.current - new Date(room.createdAt).getTime()) / 1000)))}
+                {expiresLeft !== null ? <span> · gives up in {formatSeconds(expiresLeft)}</span> : null}
+              </div>
+              <div className="mt-3 text-xs text-white/50">
+                You’ll argue <b>{sideLabel(you)}</b> · {room.maxRounds} rounds · {Math.round(room.turnTimeLimitSec / 60)} min per turn. The debate
+                starts automatically when someone is found; keep this page open.
+              </div>
+              <div className="mt-4 text-xs text-white/50">
+                Or invite a friend with code <span className="font-bold tracking-widest text-white/80 select-all">{room.code}</span>
+              </div>
+            </>
+          )}
+        </GlassCard>
+      ) : null}
+
+      {/* Waiting for a friend */}
+      {you && room.status === 'waiting' && !room.quickMatch ? (
         <GlassCard className="p-6 text-center">
           <div className="text-sm text-white/70">Share this code with your opponent</div>
           <div className="mt-3 text-4xl sm:text-5xl font-black tracking-[0.35em] text-neon-cyan select-all">{room.code}</div>
@@ -465,10 +517,21 @@ export function RoomPage() {
 
       {room.status === 'cancelled' ? (
         <GlassCard className="p-6">
-          <div className="text-lg font-bold">This room was cancelled</div>
-          <Link to="/topics" className="mt-3 inline-block underline text-white/80">
-            Start a new debate
-          </Link>
+          <div className="text-lg font-bold">{room.quickMatch ? 'Search stopped' : 'This room was cancelled'}</div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {room.quickMatch ? (
+              <>
+                <Button onClick={() => searchAgain(room.topic.id)}>Search this topic again</Button>
+                <Button variant="ghost" onClick={() => searchAgain(null)}>
+                  Search any topic
+                </Button>
+              </>
+            ) : null}
+            <Link to="/topics">
+              <Button variant="ghost">Back to topics</Button>
+            </Link>
+          </div>
+          {error ? <div className="mt-3 text-sm text-red-200">{error}</div> : null}
         </GlassCard>
       ) : null}
 

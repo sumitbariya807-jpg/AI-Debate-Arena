@@ -14,6 +14,7 @@ const TIME_OPTIONS = [
 const OPPONENT_OPTIONS = [
   { value: 'ai', label: '🤖 AI', hint: 'Debate the AI opponent right now' },
   { value: 'friend', label: '👥 Friend', hint: 'Get a room code to share with a friend' },
+  { value: 'random', label: '🎲 Random player', hint: 'Get paired with the next player looking for a match' },
 ];
 const SIDE_OPTIONS = [
   { value: 'for', label: 'For', hint: 'You support the motion' },
@@ -119,8 +120,14 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
             {opponent === 'friend' ? (
               <div className="mt-2 text-xs text-white/60">You’ll get a 6-character room code to share. The debate starts when your friend joins.</div>
             ) : null}
+            {opponent === 'random' ? (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/70 leading-relaxed">
+                Standard format: <b>3 rounds · 2 min per turn</b>, side assigned at random. You’ll be paired with the next player looking for a
+                match on this topic.
+              </div>
+            ) : null}
           </div>
-          <div>
+          <div className={opponent === 'random' ? 'hidden' : ''}>
             <Segmented label="Your side" name="side" options={SIDE_OPTIONS} value={side} onChange={setSide} />
             <div className="mt-2 text-xs text-white/60">
               {side === 'random'
@@ -129,20 +136,24 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
               {opponent === 'friend' ? ' FOR speaks first in each round.' : ''}
             </div>
           </div>
-          <Segmented
-            label="Rounds"
-            name="rounds"
-            options={ROUND_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
-            value={maxRounds}
-            onChange={setMaxRounds}
-          />
-          <Segmented
-            label={opponent === 'friend' ? 'Time per turn' : 'Time per round'}
-            name="time"
-            options={TIME_OPTIONS}
-            value={roundTimeLimitSec}
-            onChange={setRoundTimeLimitSec}
-          />
+          {opponent !== 'random' ? (
+            <>
+              <Segmented
+                label="Rounds"
+                name="rounds"
+                options={ROUND_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
+                value={maxRounds}
+                onChange={setMaxRounds}
+              />
+              <Segmented
+                label={opponent === 'friend' ? 'Time per turn' : 'Time per round'}
+                name="time"
+                options={TIME_OPTIONS}
+                value={roundTimeLimitSec}
+                onChange={setRoundTimeLimitSec}
+              />
+            </>
+          ) : null}
         </div>
 
         {error ? <div className="mt-4 text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}
@@ -152,7 +163,7 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
             Cancel
           </Button>
           <Button onClick={start} disabled={starting}>
-            {starting ? 'Starting…' : opponent === 'friend' ? '👥 Create Room' : '⚔️ Start Debate'}
+            {starting ? 'Starting…' : opponent === 'friend' ? '👥 Create Room' : opponent === 'random' ? '🎲 Find Opponent' : '⚔️ Start Debate'}
           </Button>
         </div>
       </motion.div>

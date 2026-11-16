@@ -2,7 +2,7 @@
 
 A web platform for practising debate against an AI opponent. You pick a motion and a side, argue over several timed rounds, and an AI judge scores you and the AI on five criteria, picks a winner, and gives written feedback.
 
-> Status: **Human vs AI** and **Human vs Human (room codes)** debates are complete and tested. Quick-match, AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
+> Status: **Human vs AI** and **Human vs Human** (room codes and quick match) debates are complete and tested. AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -18,6 +18,11 @@ A web platform for practising debate against an AI opponent. You pick a motion a
   - Refreshing or losing the connection reconnects automatically and restores the full state.
   - The server times out a silent player's turn even if their browser is gone.
   - At the end the judge scores both players on the same five criteria and gives each of them feedback. Leaving mid-debate forfeits to the opponent; unjoined rooms expire after 30 minutes.
+- **Quick match**: "⚡ Quick match" on the topics page (any topic), or "🎲 Random player" in the setup dialog (one topic):
+  - You're paired with the player who has been waiting longest. If nobody is waiting, you wait and the debate starts the moment someone arrives.
+  - Quick matches use a standard format: 3 rounds, 2 minutes per turn, side assigned at random.
+  - A search gives up after 10 minutes, and you can stop it at any time.
+  - Players who press at the same moment are paired with each other rather than both waiting.
 - **Dashboard, leaderboard, results pages.** (Human vs Human results aren't counted on the leaderboard or dashboard yet.)
 - **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics.
 - **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
@@ -161,7 +166,7 @@ Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backen
 
 ## Roadmap
 
-1. Human vs Human: quick-match (random opponent), in-app invitations, rooms on the dashboard/leaderboard
+1. Human vs Human: in-app invitations, rooms on the dashboard/leaderboard
 2. AI vs AI debates, fact-checking
 3. Mock interviews and aptitude practice
 4. Career readiness dashboard, XP, badges, leagues and Elo ratings
