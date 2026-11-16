@@ -2,16 +2,20 @@ import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
 import { signJwt } from '../src/utils/jwt.js';
 
+// The room timeout sweeper is off in tests; they call sweepTimeouts() directly.
 export async function startServer() {
-  const { server, wss } = createServer();
+  const { server, wss, roomWss } = createServer({ roomSweeper: false });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   return {
     base: `http://127.0.0.1:${port}`,
     wsUrl: `ws://127.0.0.1:${port}/ws/debate`,
+    roomWsUrl: `ws://127.0.0.1:${port}/ws/room`,
     async close() {
-      for (const c of wss.clients) c.terminate();
-      wss.close();
+      for (const s of [wss, roomWss]) {
+        for (const c of s.clients) c.terminate();
+        s.close();
+      }
       await new Promise((resolve) => server.close(resolve));
     },
   };

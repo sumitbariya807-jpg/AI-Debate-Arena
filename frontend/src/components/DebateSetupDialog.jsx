@@ -11,6 +11,10 @@ const TIME_OPTIONS = [
   { value: 180, label: '3 min' },
   { value: 300, label: '5 min' },
 ];
+const OPPONENT_OPTIONS = [
+  { value: 'ai', label: '🤖 AI', hint: 'Debate the AI opponent right now' },
+  { value: 'friend', label: '👥 Friend', hint: 'Get a room code to share with a friend' },
+];
 const SIDE_OPTIONS = [
   { value: 'for', label: 'For', hint: 'You support the motion' },
   { value: 'against', label: 'Against', hint: 'You oppose the motion' },
@@ -50,10 +54,12 @@ function Segmented({ label, options, value, onChange, name }) {
 }
 
 /**
- * Lets the user pick side, number of rounds and time per round before a
- * debate is created. Calls onStart({ position, maxRounds, roundTimeLimitSec }).
+ * Lets the user pick opponent (AI or a friend), side, number of rounds and
+ * time limit before a debate is created.
+ * Calls onStart({ opponent, position, maxRounds, roundTimeLimitSec }).
  */
 export function DebateSetupDialog({ topic, onCancel, onStart }) {
+  const [opponent, setOpponent] = useState('ai');
   const [side, setSide] = useState('for');
   const [maxRounds, setMaxRounds] = useState(3);
   const [roundTimeLimitSec, setRoundTimeLimitSec] = useState(120);
@@ -75,7 +81,7 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
     setError(null);
     const position = side === 'random' ? (Math.random() < 0.5 ? 'for' : 'against') : side;
     try {
-      await onStart({ position, maxRounds, roundTimeLimitSec });
+      await onStart({ opponent, position, maxRounds, roundTimeLimitSec });
     } catch (e) {
       setError(e?.message || 'Could not start the debate');
       setStarting(false);
@@ -109,11 +115,18 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
 
         <div className="mt-6 space-y-5">
           <div ref={firstRef} tabIndex={-1} className="outline-none">
+            <Segmented label="Opponent" name="opponent" options={OPPONENT_OPTIONS} value={opponent} onChange={setOpponent} />
+            {opponent === 'friend' ? (
+              <div className="mt-2 text-xs text-white/60">You’ll get a 6-character room code to share. The debate starts when your friend joins.</div>
+            ) : null}
+          </div>
+          <div>
             <Segmented label="Your side" name="side" options={SIDE_OPTIONS} value={side} onChange={setSide} />
             <div className="mt-2 text-xs text-white/60">
               {side === 'random'
                 ? 'You’ll be assigned For or Against when the debate starts.'
-                : `The AI will argue ${side === 'for' ? 'against' : 'for'} the motion.`}
+                : `${opponent === 'friend' ? 'Your friend' : 'The AI'} will argue ${side === 'for' ? 'against' : 'for'} the motion.`}
+              {opponent === 'friend' ? ' FOR speaks first in each round.' : ''}
             </div>
           </div>
           <Segmented
@@ -123,7 +136,13 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
             value={maxRounds}
             onChange={setMaxRounds}
           />
-          <Segmented label="Time per round" name="time" options={TIME_OPTIONS} value={roundTimeLimitSec} onChange={setRoundTimeLimitSec} />
+          <Segmented
+            label={opponent === 'friend' ? 'Time per turn' : 'Time per round'}
+            name="time"
+            options={TIME_OPTIONS}
+            value={roundTimeLimitSec}
+            onChange={setRoundTimeLimitSec}
+          />
         </div>
 
         {error ? <div className="mt-4 text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}
@@ -133,7 +152,7 @@ export function DebateSetupDialog({ topic, onCancel, onStart }) {
             Cancel
           </Button>
           <Button onClick={start} disabled={starting}>
-            {starting ? 'Starting…' : '⚔️ Start Debate'}
+            {starting ? 'Starting…' : opponent === 'friend' ? '👥 Create Room' : '⚔️ Start Debate'}
           </Button>
         </div>
       </motion.div>

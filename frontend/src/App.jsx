@@ -14,6 +14,8 @@ import { Dashboard } from './pages/Dashboard.jsx';
 import { Leaderboard } from './pages/Leaderboard.jsx';
 import { Profile } from './pages/Profile.jsx';
 import { AdminPanel } from './pages/AdminPanel.jsx';
+import { JoinRoom } from './pages/JoinRoom.jsx';
+import { RoomPage } from './pages/RoomPage.jsx';
 
 export default function App() {
   return (
@@ -30,6 +32,8 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="debate/:id" element={<DebateArena />} />
           <Route path="judge/:id" element={<JudgeResults />} />
+          <Route path="join" element={<JoinRoom />} />
+          <Route path="room/:code" element={<RoomPage />} />
         </Route>
 
         <Route element={<RequireAdmin />}> 

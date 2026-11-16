@@ -3,12 +3,19 @@ import { motion } from 'framer-motion';
 import { Button } from '../components/Button.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+
+// Where to go after login: the page that sent us here (e.g. an invite link), else the dashboard.
+export function returnPath(state) {
+  const from = state?.from;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard';
+}
 
 export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -20,7 +27,7 @@ export function Login() {
     setLoading(true);
     try {
       await login({ emailOrUsername, password });
-      navigate('/dashboard');
+      navigate(returnPath(location.state), { replace: true });
     } catch (err) {
       setError(err?.message || 'Login failed');
       setLoading(false);
@@ -65,7 +72,7 @@ export function Login() {
 
                 <div className="text-sm text-white/60">
                   New here?{' '}
-                  <a href="/register" className="text-neon-cyan/90 hover:underline">Create an account</a>
+                  <Link to="/register" state={location.state} className="text-neon-cyan/90 hover:underline">Create an account</Link>
                 </div>
               </form>
             </GlassCard>

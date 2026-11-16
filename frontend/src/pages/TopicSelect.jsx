@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchTopics } from '../api/topics';
 import { createDebate } from '../api/debates';
+import { createRoom } from '../api/rooms';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Button } from '../components/Button.jsx';
@@ -65,7 +66,13 @@ export function TopicSelect() {
   }
 
   // Errors propagate to the dialog, which shows them.
-  async function startDebate({ position, maxRounds, roundTimeLimitSec }) {
+  async function startDebate({ opponent, position, maxRounds, roundTimeLimitSec }) {
+    if (opponent === 'friend') {
+      const room = await createRoom({ topicId: setupTopic._id, position, maxRounds, turnTimeLimitSec: roundTimeLimitSec });
+      setSetupTopic(null);
+      navigate(`/room/${room.code}`);
+      return;
+    }
     const debate = await createDebate({ topicId: setupTopic._id, position, maxRounds, roundTimeLimitSec });
     setSetupTopic(null);
     navigate(`/debate/${debate._id}`);
@@ -92,6 +99,9 @@ export function TopicSelect() {
               </Button>
               <Button variant="ghost" onClick={() => loadTopics()} disabled={loading}>
                 🔄 Refresh
+              </Button>
+              <Button variant="ghost" onClick={() => navigate(isAuthenticated ? '/join' : '/login')}>
+                👥 Join a room
               </Button>
               {isAdmin ? <Button onClick={() => navigate('/admin')}>Manage topics</Button> : null}
             </div>

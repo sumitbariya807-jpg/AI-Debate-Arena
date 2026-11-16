@@ -2,7 +2,7 @@
 
 A web platform for practising debate against an AI opponent. You pick a motion and a side, argue over several timed rounds, and an AI judge scores you and the AI on five criteria, picks a winner, and gives written feedback.
 
-> Status: **Human vs AI** debates are complete and tested. Human vs Human, AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
+> Status: **Human vs AI** and **Human vs Human (room codes)** debates are complete and tested. Quick-match, AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -12,7 +12,13 @@ A web platform for practising debate against an AI opponent. You pick a motion a
 - **Debate arena**: turn-based rounds over an authenticated WebSocket. The server owns the debate: it numbers rounds, enforces the round limit and per-round timer, and saves every round, so a reload never loses the transcript.
 - **AI opponent** (Gemini): argues the opposite side with the full debate so far as context. If Gemini is unavailable or no key is set, a built-in practice opponent replies instead, and the UI labels those replies.
 - **Judging**: done on the server when the debate ends; the client cannot submit scores. Both debaters are scored 0–10 on **logic, fact accuracy, persuasiveness, communication and rebuttal**, with a summary, strengths, improvements and per-round notes. If Gemini can't judge, a deterministic text-pattern heuristic is used and the results page says so.
-- **Dashboard, leaderboard, results pages.**
+- **Human vs Human rooms**: choose "Friend" when starting a debate to get a 6-character room code (or invite link). When the second player joins, the debate starts:
+  - FOR speaks first each round, then AGAINST, with a per-turn timer.
+  - Turns are pushed to both players live over an authenticated WebSocket (`/ws/room`), with online/offline presence.
+  - Refreshing or losing the connection reconnects automatically and restores the full state.
+  - The server times out a silent player's turn even if their browser is gone.
+  - At the end the judge scores both players on the same five criteria and gives each of them feedback. Leaving mid-debate forfeits to the opponent; unjoined rooms expire after 30 minutes.
+- **Dashboard, leaderboard, results pages.** (Human vs Human results aren't counted on the leaderboard or dashboard yet.)
 - **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics.
 - **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
 
@@ -151,11 +157,11 @@ Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backen
 - Per-IP limits see the address that connects to the backend. Behind a reverse proxy, or through Docker Desktop's port forwarding, many users can share one address; configure Express `trust proxy` for a real deployment.
 - The leaderboard needs 3 completed debates to rank a player and is ordered by average score, then wins. There's no Elo rating yet.
 - AI replies are shown chunk by chunk after generation, not streamed token by token.
-- Rate limits and in-flight locks are per process; running several backend instances would need a shared store (e.g. Redis).
+- Rate limits, in-flight locks, room presence and live room broadcasts are per process; running several backend instances would need a shared store/pub-sub (e.g. Redis). Room state itself is in MongoDB, so a restart loses only who is currently connected.
 
 ## Roadmap
 
-1. Human vs Human debates (rooms, invites, matchmaking, reconnection)
+1. Human vs Human: quick-match (random opponent), in-app invitations, rooms on the dashboard/leaderboard
 2. AI vs AI debates, fact-checking
 3. Mock interviews and aptitude practice
 4. Career readiness dashboard, XP, badges, leagues and Elo ratings

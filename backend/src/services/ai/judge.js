@@ -114,7 +114,7 @@ const clamp = (n, lo = 0, hi = 10) => Math.max(lo, Math.min(hi, n));
 const words = (s) => String(s || '').toLowerCase().match(/[a-z0-9']+/g) || [];
 const STOP = new Set('the a an and or but of to in on for is are was were be it that this with as at by from your you i we they not'.split(' '));
 
-function features(text) {
+export function features(text) {
   const w = words(text);
   const sentences = (String(text).match(/[^.!?]+[.!?]+/g) || []).length;
   return {
@@ -128,7 +128,7 @@ function features(text) {
 }
 
 // Share of the opponent's content words that this text engages with.
-function engagement(text, opponentText) {
+export function engagement(text, opponentText) {
   const opp = new Set(words(opponentText).filter((x) => x.length > 3 && !STOP.has(x)));
   if (!opp.size) return 0;
   const mine = new Set(words(text));
@@ -137,7 +137,7 @@ function engagement(text, opponentText) {
   return hit / opp.size;
 }
 
-function scoreTurn(text, opponentText) {
+export function scoreTurn(text, opponentText) {
   const f = features(text);
   if (!f.wordCount) return { logic: 0, factAccuracy: 0, persuasiveness: 0, communication: 0, rebuttal: 0 };
   const length = clamp((f.wordCount - 20) / 100, 0, 1) * 10;
@@ -154,7 +154,7 @@ function scoreTurn(text, opponentText) {
   };
 }
 
-function averageTurns(turns) {
+export function averageTurns(turns) {
   if (!turns.length) return Object.fromEntries(CRITERIA.map((c) => [c, 0]));
   return Object.fromEntries(CRITERIA.map((c) => [c, turns.reduce((a, t) => a + t[c], 0) / turns.length]));
 }

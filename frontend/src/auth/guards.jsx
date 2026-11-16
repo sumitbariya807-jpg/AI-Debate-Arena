@@ -6,7 +6,8 @@ export function RequireAuth() {
   const { isAuthenticated, loading } = useAuth();
   const loc = useLocation();
   if (loading) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  // Keep the query string so invite links (/join?code=…) survive logging in.
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   return <Outlet />;
 }
 

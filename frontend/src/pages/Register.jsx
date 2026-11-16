@@ -3,12 +3,14 @@ import { motion } from 'framer-motion';
 import { Button } from '../components/Button.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { returnPath } from './Login.jsx';
 
 export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -22,7 +24,7 @@ export function Register() {
     setLoading(true);
     try {
       await register({ fullName, username, email, password });
-      navigate('/dashboard');
+      navigate(returnPath(location.state), { replace: true });
     } catch (err) {
       setError(err?.message || 'Registration failed');
       setLoading(false);
