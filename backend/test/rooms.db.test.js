@@ -115,7 +115,7 @@ describe('Human vs Human rooms (real MongoDB)', { skip: skipReason }, () => {
       const full = await join(users.stranger, code);
       assert.equal(full.status, 409);
       assert.match(full.body.error, /already has two players/);
-      assert.equal((await api('GET', `/api/rooms/${code}`, users.stranger)).status, 403);
+      assert.equal((await api('GET', `/api/rooms/${code}`, users.stranger)).body.room.you, null, 'strangers can watch but have no side');
     });
 
     it('rejects bad and unknown codes', async () => {
@@ -148,12 +148,14 @@ describe('Human vs Human rooms (real MongoDB)', { skip: skipReason }, () => {
       guest?.close();
     });
 
-    it('authenticates the socket and only lets players subscribe', async () => {
+    it('authenticates the socket; spectators can watch but not play', async () => {
       assert.equal((await roomClient(srv.roomWsUrl, signJwt({ sub: '6af9bc131ecf7c2757683b5e', role: 'user' }))).status, 401);
       const stranger = await roomClient(srv.roomWsUrl, tok(users.stranger));
       stranger.send({ action: 'SUBSCRIBE', code });
-      const err = await stranger.waitFor((m) => m.type === 'ERROR');
-      assert.equal(err.code, 'FORBIDDEN');
+      const s = await stranger.waitFor((m) => m.type === 'STATE');
+      assert.equal(s.room.you, null);
+      stranger.send({ action: 'TURN', code, text: 'Spectator trying to speak.' });
+      assert.equal((await stranger.waitFor((m) => m.type === 'ERROR')).code, 'FORBIDDEN');
       stranger.close();
     });
 

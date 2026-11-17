@@ -2,7 +2,7 @@
 
 A web platform for practising debate against an AI opponent. You pick a motion and a side, argue over several timed rounds, and an AI judge scores you and the AI on five criteria, picks a winner, and gives written feedback.
 
-> Status: **Human vs AI** and **Human vs Human** (room codes and quick match) debates are complete and tested. AI vs AI, interviews, aptitude practice and gamification are planned (see [Roadmap](#roadmap)).
+> Status: all planned phases are implemented and tested: debates against AI and people (room codes, quick match, invitations, spectating), AI vs AI exhibitions, aptitude practice, mock interviews, career readiness, XP/levels/streaks/badges, Elo leagues, Debate DNA, a live communication coach, fact-checking and voice input. See [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) for the full write-up.
 
 ## Features
 
@@ -23,7 +23,14 @@ A web platform for practising debate against an AI opponent. You pick a motion a
   - Quick matches use a standard format: 3 rounds, 2 minutes per turn, side assigned at random.
   - A search gives up after 10 minutes, and you can stop it at any time.
   - Players who press at the same moment are paired with each other rather than both waiting.
-- **Dashboard, leaderboard, results pages.** (Human vs Human results aren't counted on the leaderboard or dashboard yet.)
+- **Invitations & spectating**: hosts can invite a registered user by username (it appears on their dashboard). Every live debate is listed on **Live** and can be watched read-only, with a spectator count.
+- **AI vs AI exhibitions**: two AI debaters argue a motion turn by turn and the judge scores both.
+- **Practice zone**: a timed **aptitude arena** (36-question bank: quantitative, logical, verbal; answers stay on the server until you submit) and **mock interviews** for five roles, judged on relevance, structure, clarity and depth.
+- **Career readiness**: a 0–100 score combining debate communication, aptitude, interview skills and consistency, with suggested next steps.
+- **Progress**: XP and levels, daily streaks, 10 badges, and an **Elo rating with leagues** for live debates. Every award is idempotent.
+- **Debate DNA**: your average scores on each criterion and your argument style (evidence-driven, causal reasoner, challenger, concedes & counters).
+- **Live coach, fact-check and voice**: instant tips while you type, a claim checker, and speech-to-text plus read-aloud through the browser's speech APIs.
+- **Dashboard, leaderboards, results pages**: overall, weekly and monthly XP, and live-rating boards.
 - **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics.
 - **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
 
@@ -166,10 +173,11 @@ Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backen
 
 ## Roadmap
 
-1. Human vs Human: in-app invitations, rooms on the dashboard/leaderboard
-2. AI vs AI debates, fact-checking
-3. Mock interviews and aptitude practice
-4. Career readiness dashboard, XP, badges, leagues and Elo ratings
+All original phases are done. Possible next steps:
+1. Shared store (Redis) for rate limits and room broadcasts, to run several backend instances
+2. Real token-by-token streaming of AI replies
+3. Email or push notifications for invitations
+4. Larger question banks managed from the Admin panel
 
 ## Viva questions
 

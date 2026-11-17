@@ -48,6 +48,14 @@ export function AuthProvider({ children }) {
     setUser(u);
   }
 
+  async function refreshUser() {
+    try {
+      setUser(await fetchProfile());
+    } catch {
+      // keep the current user on transient errors
+    }
+  }
+
   function logout() {
     clearToken();
     setTokenState(null);
@@ -62,6 +70,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    refreshUser,
     isAuthenticated: Boolean(token),
   }), [token, user, loading]);
 

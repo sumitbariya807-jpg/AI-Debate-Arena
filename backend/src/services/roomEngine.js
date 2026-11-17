@@ -21,6 +21,7 @@ import { Topic } from '../models/Topic.js';
 import { isValidObjectId } from '../middleware/validateObjectId.js';
 import { judgeRoom } from './ai/roomJudge.js';
 import { EngineError } from './debateEngine.js';
+import { onRoomCompleted, safely } from './progress.js';
 
 export const TURN_GRACE_MS = 5000; // network slack before a turn counts as late
 export const JUDGING_STALE_MS = 2 * 60_000; // re-run judging if a process died mid-way
@@ -232,11 +233,9 @@ export async function quickMatch({ userId, username, topicId = null, now = Date.
   throw new EngineError('CONFLICT', 'Matchmaking is busy, please try again', 409);
 }
 
-/** Read access: players only. */
-export async function getRoomForUser({ code, userId }) {
-  const room = await loadRoom(code);
-  if (!sideOf(room, userId) && room.status !== 'waiting') throw new EngineError('FORBIDDEN', 'You are not a player in this room', 403);
-  return room;
+/** Read access: rooms are public (players see their side; others spectate). */
+export async function getRoomForUser({ code }) {
+  return loadRoom(code);
 }
 
 function judgingUpdate(room, now) {
@@ -324,6 +323,7 @@ export async function runJudging(roomId, { now = Date.now() } = {}) {
       { $set: { scores: result.scores, winner: result.winner, judge: result.judge, feedback: result.feedback, status: 'completed', completedAt: new Date() } },
       { new: true, runValidators: true }
     );
+    if (updated) safely(onRoomCompleted)(updated); // XP + Elo for both players
     return changed(updated);
   } catch (err) {
     console.error('[rooms] judging failed; will retry:', err?.name || 'error', err?.message || '');
@@ -352,7 +352,10 @@ export async function leaveRoom({ code, userId, now = Date.now() }) {
       { $set: { status: 'abandoned', forfeitedBy: side, winner: otherSide(side), turnDeadline: null, completedAt: new Date(now) } },
       { new: true }
     );
-    if (updated) return changed(updated);
+    if (updated) {
+      safely(onRoomCompleted)(updated); // a forfeit still counts for Elo
+      return changed(updated);
+    }
   }
   throw new EngineError('ROOM_CLOSED', 'This debate has already ended', 409);
 }

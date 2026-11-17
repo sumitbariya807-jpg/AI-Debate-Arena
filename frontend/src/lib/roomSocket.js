@@ -37,7 +37,7 @@ export function connectRoom(code, handlers = {}) {
         return;
       }
       if (msg.type === 'STATE') handlers.onState?.(msg.room);
-      else if (msg.type === 'PRESENCE') handlers.onPresence?.(msg.online || []);
+      else if (msg.type === 'PRESENCE') handlers.onPresence?.(msg.online || [], { spectators: msg.spectators || 0 });
       else if (msg.type === 'TURN_ACCEPTED') handlers.onTurnAccepted?.(msg);
       else if (msg.type === 'ERROR') handlers.onError?.(msg);
     };

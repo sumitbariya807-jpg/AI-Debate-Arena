@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+export const AVATAR_COLORS = ['amber', 'ember', 'sage', 'stone', 'peach', 'olive'];
+
 const UserSchema = new mongoose.Schema(
   {
     fullName: { type: String, trim: true, default: '' },
@@ -7,9 +9,33 @@ const UserSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, index: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
+
+    // Profile
+    bio: { type: String, trim: true, maxlength: 280, default: '' },
+    avatarColor: { type: String, enum: AVATAR_COLORS, default: 'amber' },
+    targetRole: { type: String, trim: true, maxlength: 60, default: '' }, // career goal, used by Career Readiness
+
+    // Progress (see services/progress.js). All defaulted: old users start at zero.
+    xp: { type: Number, default: 0, min: 0 },
+    elo: { type: Number, default: 1200 }, // Human vs Human rating
+    streak: {
+      current: { type: Number, default: 0 },
+      best: { type: Number, default: 0 },
+      lastDay: { type: String, default: null }, // 'YYYY-MM-DD' (UTC) of the last active day
+    },
+    badges: { type: [{ key: String, earnedAt: Date, _id: false }], default: [] },
+    stats: {
+      aiDebates: { type: Number, default: 0 },
+      aiWins: { type: Number, default: 0 },
+      hvhDebates: { type: Number, default: 0 },
+      hvhWins: { type: Number, default: 0 },
+      quizzes: { type: Number, default: 0 },
+      perfectQuizzes: { type: Number, default: 0 },
+      interviews: { type: Number, default: 0 },
+      bestOverall: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 );
 
 export const User = mongoose.model('User', UserSchema);
-

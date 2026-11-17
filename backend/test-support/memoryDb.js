@@ -10,6 +10,7 @@ export const oid = () => new mongoose.Types.ObjectId().toString();
 const jclone = (o) => JSON.parse(JSON.stringify(o));
 
 export function installMemoryDb() {
+  process.env.DISABLE_PROGRESS = '1'; // progress writes need a real database
   const users = new Map();
   const topics = new Map();
   const debates = new Map();

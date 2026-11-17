@@ -2,29 +2,28 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { fetchInvites } from '../api/practice';
 
 function Logo() {
   return (
-    <div className="flex items-center gap-2">
-      <div className="relative h-9 w-9 rounded-2xl glass overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-neon-cyan/60 via-neon-purple/60 to-neon-pink/60 blur-lg" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(34,211,238,.65),transparent_55%),radial-gradient(circle_at_70%_70%,rgba(244,114,182,.55),transparent_60%)]" />
-        <div className="absolute inset-0 border border-white/10" />
-        <div className="relative flex h-full items-center justify-center font-black text-white/90">
-          ADA
-        </div>
+    <div className="flex items-center gap-2.5">
+      <div className="relative grid h-9 w-9 place-items-center rounded-xl bg-ember-400 text-ink shadow-[0_8px_24px_-8px_rgba(232,160,106,0.8)]">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 19 12 5l7 14" />
+          <path d="M8.5 13h7" />
+        </svg>
       </div>
-      <div className="leading-tight">
-        <div className="text-sm font-semibold text-white">AI Debate</div>
-        <div className="text-xs text-white/60">Arena</div>
+      <div className="leading-none text-left">
+        <div className="font-display text-[13px] font-semibold tracking-tight text-white">Debate Arena</div>
+        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">AI · Live · Practice</div>
       </div>
     </div>
   );
 }
 
 const navClass = ({ isActive }) =>
-  `px-3 py-2 rounded-xl text-sm transition ${
-    isActive ? 'text-white bg-white/10 border border-white/10' : 'text-white/70 hover:text-white hover:bg-white/5'
+  `px-3.5 py-1.5 rounded-full text-sm font-medium transition ${
+    isActive ? 'text-ink bg-stone-100' : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
   }`;
 
 const mobileNavClass = ({ isActive }) =>
@@ -56,6 +55,20 @@ export function Shell() {
   const loc = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [inviteCount, setInviteCount] = useState(0);
+
+  // Light polling for pending room invitations (shown as a dot on Dashboard)
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let timer;
+    const check = () =>
+      fetchInvites()
+        .then((xs) => setInviteCount(xs.length))
+        .catch(() => {})
+        .finally(() => (timer = setTimeout(check, 30_000)));
+    check();
+    return () => clearTimeout(timer);
+  }, [isAuthenticated, loc.pathname]);
 
   // Close the mobile menu whenever the route changes
   useEffect(() => {
@@ -78,19 +91,15 @@ export function Shell() {
 
   const mainLinks = [
     { to: '/', label: 'Home', end: true },
-    { to: '/topics', label: 'Topics' },
+    { to: '/topics', label: 'Arena' },
+    { to: '/practice', label: 'Practice' },
+    { to: '/live', label: 'Live' },
     { to: '/leaderboard', label: 'Leaderboard' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#070A12] text-white">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-32 left-1/3 h-96 w-96 rounded-full bg-neon-cyan/20 blur-3xl" />
-        <div className="absolute -top-20 right-1/3 h-96 w-96 rounded-full bg-neon-pink/20 blur-3xl" />
-        <div className="absolute bottom-0 left-10 h-80 w-80 rounded-full bg-neon-purple/20 blur-3xl" />
-      </div>
-
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-black/30 backdrop-blur-md">
+    <div className="min-h-screen text-white">
+      <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-ink/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-3">
             <button onClick={() => navigate('/')} className="focus-ring rounded-xl" aria-label="AI Debate Arena home">
@@ -114,7 +123,10 @@ export function Shell() {
               {isAuthenticated ? (
                 <div className="hidden md:flex items-center gap-2">
                   <NavLink to="/dashboard" className={navClass}>
-                    Dashboard
+                    <span className="relative">
+                      Dashboard
+                      {inviteCount ? <span className="absolute -right-2.5 -top-1 h-2 w-2 rounded-full bg-ember-500" aria-label={`${inviteCount} invitations`} /> : null}
+                    </span>
                   </NavLink>
                   <button
                     onClick={() => navigate('/profile')}
@@ -227,9 +239,7 @@ export function Shell() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 text-sm text-white/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>© {new Date().getFullYear()} AI Debate Arena</div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="px-2 py-1 rounded-lg glass">Glass UI</span>
-            <span className="px-2 py-1 rounded-lg glass">WebSocket AI</span>
-            <span className="px-2 py-1 rounded-lg glass">AI Judge</span>
+            <span className="label-mono">Argue · Listen · Improve</span>
           </div>
         </div>
       </footer>

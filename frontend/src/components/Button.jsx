@@ -1,31 +1,32 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-export function Button({
-  className = '',
-  variant = 'primary',
-  children,
-  ...props
-}) {
-  const base =
-    'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition duration-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed focus-ring';
-  const styles =
-    variant === 'primary'
-      ? 'bg-gradient-to-r from-neon-cyan/30 via-neon-purple/30 to-neon-pink/30 border border-white/15 text-white hover:from-neon-cyan/45 hover:via-neon-purple/45 hover:to-neon-pink/45 hover:shadow-[0_8px_30px_rgba(34,211,238,0.18)]'
-      : variant === 'ghost'
-        ? 'bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 hover:border-white/20'
-        : variant === 'danger'
-          ? 'bg-red-500/15 border border-red-500/30 text-red-100 hover:bg-red-500/25 hover:border-red-400/40'
-          : 'bg-white/10 border border-white/15 text-white hover:bg-white/15';
+const VARIANTS = {
+  // Solid amber pill with dark text: the main call to action
+  primary:
+    'bg-ember-400 text-ink border border-ember-300/40 hover:bg-ember-300 shadow-[0_10px_30px_-10px_rgba(232,160,106,0.6)]',
+  ghost: 'bg-white/[0.04] border border-white/15 text-white/90 hover:bg-white/[0.08] hover:border-white/25',
+  danger: 'bg-ember-600/15 border border-ember-600/40 text-ember-300 hover:bg-ember-600/25',
+  light: 'bg-stone-100 text-ink border border-stone-200 hover:bg-white',
+  subtle: 'bg-white/[0.06] border border-white/10 text-white hover:bg-white/10',
+};
 
+const SIZES = {
+  sm: 'px-3 py-1.5 text-xs',
+  md: 'px-4 py-2.5 text-sm',
+  lg: 'px-6 py-3.5 text-base',
+};
+
+export function Button({ className = '', variant = 'primary', size = 'md', children, ...props }) {
   return (
     <motion.button
-      whileTap={{ scale: 0.98 }}
-      className={`${base} ${styles} ${className}`}
+      whileTap={{ scale: 0.97 }}
+      className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold transition duration-200 disabled:opacity-45 disabled:cursor-not-allowed focus-ring ${
+        VARIANTS[variant] || VARIANTS.subtle
+      } ${SIZES[size] || SIZES.md} ${className}`}
       {...props}
     >
       {children}
     </motion.button>
   );
 }
-

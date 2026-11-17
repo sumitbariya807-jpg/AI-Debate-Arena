@@ -16,6 +16,12 @@ import { Profile } from './pages/Profile.jsx';
 import { AdminPanel } from './pages/AdminPanel.jsx';
 import { JoinRoom } from './pages/JoinRoom.jsx';
 import { RoomPage } from './pages/RoomPage.jsx';
+import { Practice } from './pages/Practice.jsx';
+import { Aptitude } from './pages/Aptitude.jsx';
+import { Interview } from './pages/Interview.jsx';
+import { ExhibitionStart, ExhibitionView } from './pages/Exhibition.jsx';
+import { FactCheck } from './pages/FactCheck.jsx';
+import { Live } from './pages/Live.jsx';
 
 export default function App() {
   return (
@@ -34,6 +40,13 @@ export default function App() {
           <Route path="judge/:id" element={<JudgeResults />} />
           <Route path="join" element={<JoinRoom />} />
           <Route path="room/:code" element={<RoomPage />} />
+          <Route path="practice" element={<Practice />} />
+          <Route path="practice/aptitude" element={<Aptitude />} />
+          <Route path="practice/interview" element={<Interview />} />
+          <Route path="practice/exhibition" element={<ExhibitionStart />} />
+          <Route path="practice/exhibition/:id" element={<ExhibitionView />} />
+          <Route path="practice/fact-check" element={<FactCheck />} />
+          <Route path="live" element={<Live />} />
         </Route>
 
         <Route element={<RequireAdmin />}> 

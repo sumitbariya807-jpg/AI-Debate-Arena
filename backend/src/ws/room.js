@@ -31,7 +31,11 @@ export function registerRoomWsHandlers(wss, { sweeper = true } = {}) {
 
   const online = (code) => [...new Set((channels.get(code) || new Map()).values())];
   const broadcastPresence = (code) => {
-    for (const ws of channels.get(code)?.keys() || []) send(ws, { type: 'PRESENCE', code, online: online(code) });
+    const ch = channels.get(code);
+    if (!ch) return;
+    const first = ch.keys().next().value;
+    const watching = first?.roomDoc ? online(code).filter((id) => !sideOf(first.roomDoc, id)).length : 0;
+    for (const ws of ch.keys()) send(ws, { type: 'PRESENCE', code, online: online(code), spectators: watching });
   };
   const unsubscribe = (ws) => {
     for (const code of ws.roomCodes || []) {
@@ -94,7 +98,8 @@ export function registerRoomWsHandlers(wss, { sweeper = true } = {}) {
       try {
         if (parsed.data.action === 'SUBSCRIBE') {
           const room = await getRoomForUser({ code, userId: user.sub });
-          if (!sideOf(room, user.sub)) throw new EngineError('FORBIDDEN', 'Join the room before connecting to it', 403);
+          // Non-players subscribe as spectators (read-only: TURN checks the side).
+          ws.roomDoc = room;
           if (!channels.has(code)) channels.set(code, new Map());
           channels.get(code).set(ws, user.sub);
           ws.roomCodes.add(code);

@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { Debate } from '../models/Debate.js';
+import { User } from '../models/User.js';
+import { XpEvent } from '../models/XpEvent.js';
+import { levelFromXp, leagueFor } from '../services/progress.js';
 
 export const leaderboardRouter = Router();
 
@@ -53,5 +56,31 @@ leaderboardRouter.get('/', asyncHandler(async (_req, res) => {
     leaderboard,
     minDebates: MIN_RANKED_DEBATES,
     unrankedPlayers: result?.unranked?.[0]?.n || 0,
+  });
+}));
+
+// XP earned in a period: ?period=week|month (rolling 7 / 30 days)
+leaderboardRouter.get('/xp', asyncHandler(async (req, res) => {
+  const days = req.query.period === 'month' ? 30 : 7;
+  const since = new Date(Date.now() - days * 86_400_000);
+  const rows = await XpEvent.aggregate([
+    { $match: { createdAt: { $gte: since } } },
+    { $group: { _id: '$userId', xp: { $sum: '$amount' } } },
+    { $sort: { xp: -1 } },
+    { $limit: MAX_ROWS },
+    { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'user', pipeline: [{ $project: { username: 1, xp: 1, avatarColor: 1 } }] } },
+    { $unwind: '$user' },
+  ]);
+  res.json({
+    period: days === 30 ? 'month' : 'week',
+    leaderboard: rows.map((r) => ({ userId: r._id, username: r.user.username, avatarColor: r.user.avatarColor, xp: r.xp, level: levelFromXp(r.user.xp || 0).level })),
+  });
+}));
+
+// Live-debate ratings (players with at least one Human vs Human debate)
+leaderboardRouter.get('/elo', asyncHandler(async (_req, res) => {
+  const users = await User.find({ 'stats.hvhDebates': { $gte: 1 } }).sort({ elo: -1 }).limit(MAX_ROWS).select('username elo stats avatarColor').lean();
+  res.json({
+    leaderboard: users.map((u) => ({ userId: u._id, username: u.username, avatarColor: u.avatarColor, elo: u.elo, league: leagueFor(u.elo), games: u.stats.hvhDebates, wins: u.stats.hvhWins })),
   });
 }));

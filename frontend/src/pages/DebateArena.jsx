@@ -6,6 +6,9 @@ import { Button } from '../components/Button.jsx';
 import { Spinner } from '../components/Spinner.jsx';
 import { TextArea } from '../components/TextArea.jsx';
 import { createDebateSocket, argumentMessage, timeoutMessage } from '../lib/wsDebate';
+import { BigTimer } from '../components/RollingNumber.jsx';
+import { CoachPanel } from '../components/Coach.jsx';
+import { VoiceButton, SpeakButton } from '../components/VoiceInput.jsx';
 
 const MAX_ARGUMENT_CHARS = 2000; // matches backend/src/services/ai/opponent.js
 
@@ -209,13 +212,9 @@ export function DebateArena() {
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs text-white/60">Round timer</div>
-                  <div
-                    className={`mt-1 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 ${timerLeft !== null && timerLeft < 30 ? 'text-neon-pink' : 'text-white/90'}`}
-                  >
-                    <span className="font-black">
-                      {timerLeft === null || aiStreaming ? '—' : formatSeconds(timerLeft)}
-                    </span>
+                  <div className="label-mono">Round timer</div>
+                  <div className="mt-1 text-4xl sm:text-5xl font-semibold leading-none">
+                    <BigTimer seconds={aiStreaming ? null : timerLeft} />
                   </div>
                 </div>
               </div>
@@ -237,6 +236,7 @@ export function DebateArena() {
                           <div className="text-xs text-white/60">
                             AI • Round {r.roundNumber}
                             {r.aiSource === 'mock' ? ' • offline practice reply' : ''}
+                            <SpeakButton text={r.aiResponse} className="ml-3" />
                           </div>
                           <div className="mt-1 text-sm leading-relaxed text-white/85 whitespace-pre-wrap">{r.aiResponse}</div>
                         </div>
@@ -296,6 +296,7 @@ export function DebateArena() {
                   </div>
 
                   <div className="sm:w-40 flex flex-col gap-3">
+                    <VoiceButton onText={(t) => setArg((a) => (a ? `${a} ${t}` : t))} disabled={!canSubmit} />
                     <Button disabled={!canSubmit || arg.trim().length < 3} onClick={submitArgument} className="w-full">
                       {aiStreaming ? 'AI replying…' : 'Submit'}
                     </Button>
@@ -312,6 +313,7 @@ export function DebateArena() {
 
                 {wsError ? <div className="mt-3 text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{wsError}</div> : null}
                 {notice ? <div className="mt-3 text-sm text-amber-100 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">{notice}</div> : null}
+                {canSubmit ? <CoachPanel text={arg} className="mt-3" /> : null}
               </div>
             </GlassCard>
           </div>

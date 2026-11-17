@@ -6,6 +6,7 @@ import { Topic } from '../models/Topic.js';
 import { isValidObjectId } from '../middleware/validateObjectId.js';
 import { generateRebuttal, MAX_ARGUMENT_CHARS } from './ai/opponent.js';
 import { judgeDebate } from './ai/judge.js';
+import { onAiDebateCompleted, safely } from './progress.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
 
 // Network/rendering slack on top of the round timer before a round counts as late.
@@ -182,7 +183,10 @@ export async function completeDebate({ debateId, userId, _judge = judgeDebate })
       },
       { new: true, runValidators: true }
     );
-    if (updated) return { debate: updated, alreadyCompleted: false };
+    if (updated) {
+      safely(onAiDebateCompleted)(updated); // XP, streak, badges (never blocks or breaks completion)
+      return { debate: updated, alreadyCompleted: false };
+    }
 
     // Lost a race: if someone else completed it, return their result.
     const current = await Debate.findById(debateId);

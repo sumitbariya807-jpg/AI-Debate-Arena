@@ -7,6 +7,11 @@ import { GlassCard } from '../components/GlassCard.jsx';
 import { Button } from '../components/Button.jsx';
 import { Spinner } from '../components/Spinner.jsx';
 import { TextArea } from '../components/TextArea.jsx';
+import { BigTimer } from '../components/RollingNumber.jsx';
+import { CoachPanel } from '../components/Coach.jsx';
+import { VoiceButton } from '../components/VoiceInput.jsx';
+import { inviteToRoom } from '../api/practice';
+import { Input } from '../components/Input.jsx';
 
 const MAX_TURN_CHARS = 2000; // matches backend/src/models/Room.js
 const METRICS = [
@@ -69,6 +74,9 @@ export function RoomPage() {
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(null);
+  const [spectators, setSpectators] = useState(0);
+  const [inviteName, setInviteName] = useState('');
+  const [inviteMsg, setInviteMsg] = useState(null);
   const [now, setNow] = useState(Date.now());
   const clockOffset = useRef(0);
   const socketRef = useRef(null);
@@ -91,14 +99,18 @@ export function RoomPage() {
 
   // Live connection once we're a player
   const isPlayer = Boolean(room?.you);
+  const canWatch = Boolean(room) && (isPlayer || room.status !== 'waiting');
   useEffect(() => {
-    if (!isPlayer) return undefined;
+    if (!canWatch) return undefined;
     const sock = connectRoom(code, {
       onState: (r) => {
         applyRoom(r);
         setSending(false);
       },
-      onPresence: setOnline,
+      onPresence: (ids, extra) => {
+        setOnline(ids);
+        setSpectators(extra?.spectators || 0);
+      },
       onStatus: setConn,
       onTurnAccepted: ({ late }) => {
         setText('');
@@ -111,12 +123,24 @@ export function RoomPage() {
     });
     socketRef.current = sock;
     return () => sock.close();
-  }, [code, isPlayer, applyRoom]);
+  }, [code, canWatch, applyRoom]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  async function sendInvite(e) {
+    e.preventDefault();
+    setInviteMsg(null);
+    try {
+      const r = await inviteToRoom(room.code, inviteName.trim());
+      setInviteMsg({ ok: true, text: `Invitation sent to ${r.invited}. They’ll see it on their dashboard.` });
+      setInviteName('');
+    } catch (err) {
+      setInviteMsg({ ok: false, text: err?.message || 'Could not invite' });
+    }
+  }
 
   async function onJoin() {
     setError(null);
@@ -240,6 +264,13 @@ export function RoomPage() {
           ))}
         </div>
 
+        {!you && room.status !== 'waiting' ? (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-sm text-white/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-ember-500 animate-pulse-dot" /> You’re watching as a spectator.
+          </div>
+        ) : null}
+        {spectators > 0 ? <div className="mt-2 text-xs text-white/45">👁 {spectators} watching</div> : null}
+
         {you && conn === 'reconnecting' ? (
           <div className="mt-3 text-sm text-amber-100 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-center gap-2">
             <Spinner /> Connection lost. Reconnecting…
@@ -310,6 +341,12 @@ export function RoomPage() {
               {copied === 'link' ? 'Copied!' : 'Copy invite link'}
             </Button>
           </div>
+          <form onSubmit={sendInvite} className="mx-auto mt-5 flex max-w-sm gap-2">
+            <label htmlFor="invite-user" className="sr-only">Invite by username</label>
+            <Input id="invite-user" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Invite by username" maxLength={30} />
+            <Button type="submit" variant="ghost" disabled={!inviteName.trim()}>Invite</Button>
+          </form>
+          {inviteMsg ? <div className={`mt-2 text-xs ${inviteMsg.ok ? 'text-sage-300' : 'text-ember-300'}`}>{inviteMsg.text}</div> : null}
           <div className="mt-4 flex items-center justify-center gap-2 text-sm text-white/60">
             <Spinner /> Waiting for someone to join
             {expiresLeft !== null ? <span>· expires in {formatSeconds(expiresLeft)}</span> : null}
@@ -336,13 +373,8 @@ export function RoomPage() {
                       <SideTag side={room.currentTurn.side} />
                     </div>
                   </div>
-                  <div
-                    className={`rounded-xl border border-white/10 bg-white/5 px-3 py-2 font-black ${
-                      left !== null && left < 20 ? 'text-neon-pink' : 'text-white/90'
-                    }`}
-                    aria-label="Time left in this turn"
-                  >
-                    {left === null ? '—' : formatSeconds(left)}
+                  <div className="text-4xl sm:text-5xl font-semibold leading-none" aria-label="Time left in this turn">
+                    <BigTimer seconds={left} />
                   </div>
                 </div>
 
@@ -364,9 +396,13 @@ export function RoomPage() {
                       disabled={sending}
                       placeholder="Make your argument…"
                     />
-                    <Button className="mt-3 w-full sm:w-auto" onClick={onSubmit} disabled={sending || text.trim().length < 3 || conn !== 'open'}>
-                      {sending ? 'Sending…' : 'Submit argument'}
-                    </Button>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <VoiceButton onText={(t) => setText((a) => (a ? `${a} ${t}` : t))} disabled={sending} />
+                      <Button onClick={onSubmit} disabled={sending || text.trim().length < 3 || conn !== 'open'}>
+                        {sending ? 'Sending…' : 'Submit argument'}
+                      </Button>
+                    </div>
+                    <CoachPanel text={text} className="mt-3" />
                   </div>
                 ) : (
                   <div className="mt-3 text-sm text-white/60">
