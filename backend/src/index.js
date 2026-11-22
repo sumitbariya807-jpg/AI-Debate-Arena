@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import dns from 'dns';
 
 import { createServer } from './server.js';
+import { ensureAssessmentSeed } from './services/assessmentSeed.js';
+import { startExamSweeper } from './services/assessments.js';
 
 // Last line of defence: log instead of silently dying. Route errors are
 // handled by asyncHandler + errorHandler; this only catches stray promises.
@@ -35,6 +37,9 @@ async function start() {
 
   await mongoose.connect(mongoUri);
   console.log('Connected to MongoDB');
+  const seeded = await ensureAssessmentSeed();
+  if (Object.values(seeded).some(Boolean)) console.log('Assessment content added:', seeded);
+  startExamSweeper();
 
   server.listen(PORT, () => {
     console.log(`Backend listening on port ${PORT}`);

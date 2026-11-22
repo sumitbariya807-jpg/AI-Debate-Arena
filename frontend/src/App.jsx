@@ -22,6 +22,8 @@ import { Interview } from './pages/Interview.jsx';
 import { ExhibitionStart, ExhibitionView } from './pages/Exhibition.jsx';
 import { FactCheck } from './pages/FactCheck.jsx';
 import { Live } from './pages/Live.jsx';
+import { ExamList, ExamAttempt } from './pages/Exams.jsx';
+import { AdminAssessments } from './pages/AdminAssessments.jsx';
 
 export default function App() {
   return (
@@ -43,6 +45,8 @@ export default function App() {
           <Route path="practice" element={<Practice />} />
           <Route path="practice/aptitude" element={<Aptitude />} />
           <Route path="practice/interview" element={<Interview />} />
+          <Route path="practice/exams" element={<ExamList />} />
+          <Route path="practice/exams/attempt/:id" element={<ExamAttempt />} />
           <Route path="practice/exhibition" element={<ExhibitionStart />} />
           <Route path="practice/exhibition/:id" element={<ExhibitionView />} />
           <Route path="practice/fact-check" element={<FactCheck />} />
@@ -51,6 +55,7 @@ export default function App() {
 
         <Route element={<RequireAdmin />}> 
           <Route path="admin" element={<AdminPanel />} />
+          <Route path="admin/assessments" element={<AdminAssessments />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,8 +7,9 @@ import { fetchCareer } from '../api/practice';
 import { Meter } from '../components/Bits.jsx';
 
 const TOOLS = [
-  { to: '/practice/aptitude', k: '01', title: 'Aptitude arena', desc: '10 timed questions: quantitative, logical and verbal reasoning, with explanations.', cta: 'Take a quiz' },
+  { to: '/practice/aptitude', k: '01', title: 'Aptitude arena', desc: 'Daily challenge plus topic, random or timed practice across quant, logical, verbal, DI and technical.', cta: 'Practise' },
   { to: '/practice/interview', k: '02', title: 'Mock interview', desc: 'Five questions for your target role. Type or speak your answers and get scored feedback.', cta: 'Start interview' },
+  { to: '/practice/exams', k: '02b', title: 'Mock exams', desc: 'Timed, negatively-marked placement tests with a question palette, mark-for-review and auto-submit.', cta: 'Take an exam' },
   { to: '/practice/exhibition', k: '03', title: 'AI vs AI', desc: 'Watch two AI debaters argue a motion, then see how the judge scores them. Learn by example.', cta: 'Watch a match' },
   { to: '/practice/fact-check', k: '04', title: 'Fact-check', desc: 'Paste an argument and see which claims need a source before you use them.', cta: 'Check claims' },
 ];

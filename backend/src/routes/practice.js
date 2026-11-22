@@ -4,52 +4,109 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { validateObjectIdParam } from '../middleware/validateObjectId.js';
 import { createRateLimiter, rateLimitMiddleware } from '../utils/rateLimit.js';
-import { APTITUDE_CATEGORIES, QUIZ_LENGTH, QUIZ_TIME_LIMIT_SEC } from '../data/aptitudeQuestions.js';
-import { INTERVIEW_ROLES } from '../data/interviewQuestions.js';
 import { Exhibition } from '../models/Practice.js';
-import {
-  startQuiz,
-  submitQuiz,
-  quizHistory,
-  startInterview,
-  answerInterview,
-  getInterview,
-  interviewHistory,
-  startExhibition,
-} from '../services/practice.js';
+import { startExhibition } from '../services/practice.js';
 import { factCheck } from '../services/ai/practiceAi.js';
+import {
+  practiceCatalog,
+  startPractice,
+  submitPractice,
+  practiceHistory,
+  dailyStatus,
+  listExams,
+  startExam,
+  getExamAttempt,
+  saveExamAnswer,
+  submitExam,
+  examHistory,
+  assessmentAnalytics,
+} from '../services/assessments.js';
+import { interviewCatalog, startInterview, getInterview, answerInterview, interviewHistory } from '../services/interviews.js';
 
 export const practiceRouter = Router();
 practiceRouter.use(authMiddleware);
 practiceRouter.param('id', validateObjectIdParam);
 
-// AI-backed endpoints cost money/quota: keep them modest per user.
-const aiLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 15 });
+// AI-backed endpoints cost quota: keep them modest per user.
+const aiLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 30 });
 const limitAi = rateLimitMiddleware(aiLimiter, { message: 'Too many AI requests. Please wait a few minutes.' });
+const answersSchema = z.object({ answers: z.array(z.number().int().min(-1).max(10)).max(100) });
 
-practiceRouter.get('/catalog', (_req, res) => {
-  res.json({
-    aptitude: { categories: APTITUDE_CATEGORIES, length: QUIZ_LENGTH, timeLimitSec: QUIZ_TIME_LIMIT_SEC },
-    interview: { roles: INTERVIEW_ROLES },
-  });
-});
-
-// ---- aptitude
+// ---------------------------------------------------------------- aptitude practice
+practiceRouter.get('/aptitude/catalog', asyncHandler(async (req, res) => {
+  const [categories, daily] = await Promise.all([practiceCatalog(), dailyStatus(req.user.sub)]);
+  res.json({ categories, daily });
+}));
 practiceRouter.post('/aptitude', asyncHandler(async (req, res) => {
-  res.status(201).json({ quiz: await startQuiz({ userId: req.user.sub, category: String(req.body?.category || 'mixed') }) });
+  const b = req.body ?? {};
+  const session = await startPractice({
+    userId: req.user.sub,
+    mode: String(b.mode || 'random'),
+    category: b.category ? String(b.category) : null,
+    topic: b.topic ? String(b.topic) : null,
+    difficulty: b.difficulty ? String(b.difficulty) : null,
+    count: b.count,
+  });
+  res.status(201).json({ quiz: session });
 }));
 practiceRouter.post('/aptitude/:id/submit', asyncHandler(async (req, res) => {
-  const parsed = z.object({ answers: z.array(z.number().int().min(-1).max(10)).max(50) }).safeParse(req.body ?? {});
+  const parsed = answersSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'answers must be a list of option indexes' });
-  res.json({ result: await submitQuiz({ userId: req.user.sub, attemptId: req.params.id, answers: parsed.data.answers }) });
+  res.json({ result: await submitPractice({ userId: req.user.sub, attemptId: req.params.id, answers: parsed.data.answers }) });
 }));
 practiceRouter.get('/aptitude/history', asyncHandler(async (req, res) => {
-  res.json({ attempts: await quizHistory(req.user.sub) });
+  res.json({ attempts: await practiceHistory(req.user.sub) });
 }));
 
-// ---- interviews
-practiceRouter.post('/interviews', asyncHandler(async (req, res) => {
-  res.status(201).json({ interview: await startInterview({ userId: req.user.sub, role: String(req.body?.role || '') }) });
+// ---------------------------------------------------------------- mock exams
+practiceRouter.get('/exams', asyncHandler(async (_req, res) => {
+  res.json({ exams: await listExams() });
+}));
+practiceRouter.get('/exams/history', asyncHandler(async (req, res) => {
+  res.json({ attempts: await examHistory(req.user.sub) });
+}));
+practiceRouter.post('/exams/:id/start', asyncHandler(async (req, res) => {
+  res.status(201).json({ attempt: await startExam({ userId: req.user.sub, configId: req.params.id }) });
+}));
+practiceRouter.get('/exam-attempts/:id', asyncHandler(async (req, res) => {
+  res.json({ attempt: await getExamAttempt({ userId: req.user.sub, attemptId: req.params.id }) });
+}));
+practiceRouter.patch('/exam-attempts/:id/answer', asyncHandler(async (req, res) => {
+  const parsed = z
+    .object({ index: z.number().int().min(0), selected: z.number().int().min(-1).max(10).optional(), marked: z.boolean().optional() })
+    .refine((v) => v.selected !== undefined || v.marked !== undefined, { message: 'Nothing to save' })
+    .safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send index plus selected and/or marked' });
+  res.json({ saved: await saveExamAnswer({ userId: req.user.sub, attemptId: req.params.id, ...parsed.data }) });
+}));
+practiceRouter.post('/exam-attempts/:id/submit', asyncHandler(async (req, res) => {
+  res.json({ attempt: await submitExam({ userId: req.user.sub, attemptId: req.params.id }) });
+}));
+
+// ---------------------------------------------------------------- analytics
+practiceRouter.get('/analytics', asyncHandler(async (req, res) => {
+  const [assessments, interviews] = await Promise.all([assessmentAnalytics(req.user.sub), interviewHistory(req.user.sub)]);
+  const ivScores = interviews.filter((i) => typeof i.overall === 'number');
+  res.json({
+    ...assessments,
+    interviews: {
+      count: interviews.length,
+      average: ivScores.length ? Math.round((ivScores.reduce((a, i) => a + i.overall, 0) / ivScores.length) * 10) / 10 : null,
+      trend: ivScores.slice(0, 10).reverse().map((i) => ({ roleName: i.roleName, overall: i.overall, at: i.completedAt })),
+    },
+  });
+}));
+
+// ---------------------------------------------------------------- interviews
+practiceRouter.get('/interviews/catalog', asyncHandler(async (_req, res) => {
+  res.json(await interviewCatalog());
+}));
+practiceRouter.post('/interviews', limitAi, asyncHandler(async (req, res) => {
+  const parsed = z
+    .object({ role: z.string().min(2).max(40), category: z.string().max(20).optional().default('mixed'), resumeText: z.string().max(6000).optional().default('') })
+    .safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Choose a role (and optionally a category and résumé text up to 6000 characters)' });
+  res.status(201).json({ interview: await startInterview({ userId: req.user.sub, ...parsed.data }) });
 }));
 practiceRouter.get('/interviews/history', asyncHandler(async (req, res) => {
   res.json({ interviews: await interviewHistory(req.user.sub) });
@@ -63,7 +120,7 @@ practiceRouter.post('/interviews/:id/answer', limitAi, asyncHandler(async (req, 
   res.json({ interview: await answerInterview({ userId: req.user.sub, interviewId: req.params.id, answer: parsed.data.answer }) });
 }));
 
-// ---- AI vs AI
+// ---------------------------------------------------------------- AI vs AI
 practiceRouter.post('/exhibitions', limitAi, asyncHandler(async (req, res) => {
   const ex = await startExhibition({ userId: req.user.sub, topicId: String(req.body?.topicId || ''), maxRounds: req.body?.maxRounds });
   res.status(201).json({ exhibition: ex });
@@ -78,7 +135,7 @@ practiceRouter.get('/exhibitions/:id', asyncHandler(async (req, res) => {
   res.json({ exhibition: ex });
 }));
 
-// ---- fact-check
+// ---------------------------------------------------------------- fact-check
 practiceRouter.post('/fact-check', limitAi, asyncHandler(async (req, res) => {
   const parsed = z.object({ text: z.string().min(3).max(4000) }).safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'text is required (3–4000 characters)' });

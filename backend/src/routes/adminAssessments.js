@@ -1,0 +1,244 @@
+// Admin management for the assessment modules: categories, question bank,
+// exam configurations, interview templates and results. Admin-only.
+import { Router } from 'express';
+import { z } from 'zod';
+import mongoose from 'mongoose';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { authMiddleware } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/role.js';
+import { validateObjectIdParam } from '../middleware/validateObjectId.js';
+import { QuestionCategory, Question, ExamConfig, ExamAttempt, InterviewTemplate, DIFFICULTIES, INTERVIEW_CATEGORIES } from '../models/Assessment.js';
+import { Interview, QuizAttempt } from '../models/Practice.js';
+
+export const adminAssessmentsRouter = Router();
+adminAssessmentsRouter.use(authMiddleware, requireAdmin);
+adminAssessmentsRouter.param('id', validateObjectIdParam);
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const bad = (res, parsed) => res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+const page = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20) });
+
+// ---------------------------------------------------------------- categories
+const categorySchema = z.object({
+  key: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{1,39}$/, 'lowercase letters, digits and _'),
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(300).optional().default(''),
+  active: z.boolean().optional().default(true),
+});
+
+adminAssessmentsRouter.get('/categories', asyncHandler(async (_req, res) => {
+  const [cats, counts] = await Promise.all([
+    QuestionCategory.find({}).sort({ createdAt: 1 }).lean(),
+    Question.aggregate([{ $group: { _id: '$category', n: { $sum: 1 } } }]),
+  ]);
+  const byKey = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+  res.json({ categories: cats.map((c) => ({ ...c, questionCount: byKey[c.key] || 0 })) });
+}));
+adminAssessmentsRouter.post('/categories', asyncHandler(async (req, res) => {
+  const parsed = categorySchema.safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  res.status(201).json({ category: await QuestionCategory.create(parsed.data) });
+}));
+adminAssessmentsRouter.patch('/categories/:id', asyncHandler(async (req, res) => {
+  const parsed = categorySchema.omit({ key: true }).partial().safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  const cat = await QuestionCategory.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true, runValidators: true });
+  if (!cat) return res.status(404).json({ error: 'Category not found' });
+  res.json({ category: cat });
+}));
+adminAssessmentsRouter.delete('/categories/:id', asyncHandler(async (req, res) => {
+  const cat = await QuestionCategory.findById(req.params.id);
+  if (!cat) return res.status(404).json({ error: 'Category not found' });
+  const used = await Question.countDocuments({ category: cat.key });
+  if (used) return res.status(409).json({ error: `${used} questions use this category. Deactivate it instead, or move the questions first.` });
+  await cat.deleteOne();
+  res.json({ ok: true });
+}));
+
+// ---------------------------------------------------------------- questions
+const questionSchema = z
+  .object({
+    category: z.string().trim().min(2).max(40),
+    topic: z.string().trim().toLowerCase().min(2).max(60),
+    difficulty: z.enum(DIFFICULTIES),
+    text: z.string().trim().min(5).max(1000),
+    passage: z.string().trim().max(2000).optional().default(''),
+    options: z.array(z.string().trim().min(1).max(300)).min(2).max(6),
+    answer: z.number().int().min(0),
+    explanation: z.string().trim().max(1000).optional().default(''),
+    active: z.boolean().optional().default(true),
+  })
+  .refine((q) => q.answer < q.options.length, { message: 'answer must be the index of one of the options', path: ['answer'] });
+
+async function checkCategory(res, key) {
+  if (!(await QuestionCategory.exists({ key }))) {
+    res.status(400).json({ error: `Unknown category "${key}"` });
+    return false;
+  }
+  return true;
+}
+
+adminAssessmentsRouter.get('/questions', asyncHandler(async (req, res) => {
+  const parsed = page
+    .extend({ q: z.string().max(100).optional(), category: z.string().max(40).optional(), difficulty: z.enum(DIFFICULTIES).optional(), active: z.enum(['true', 'false']).optional() })
+    .safeParse(req.query);
+  if (!parsed.success) return bad(res, parsed);
+  const { q, category, difficulty, active, page: p, limit } = parsed.data;
+  const filter = {};
+  if (category) filter.category = category;
+  if (difficulty) filter.difficulty = difficulty;
+  if (active) filter.active = active === 'true';
+  if (q) filter.$or = [{ text: { $regex: escapeRegex(q), $options: 'i' } }, { topic: { $regex: escapeRegex(q), $options: 'i' } }];
+  const [total, questions] = await Promise.all([Question.countDocuments(filter), Question.find(filter).sort({ updatedAt: -1 }).skip((p - 1) * limit).limit(limit).lean()]);
+  res.json({ questions, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+}));
+adminAssessmentsRouter.post('/questions', asyncHandler(async (req, res) => {
+  const parsed = questionSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  if (!(await checkCategory(res, parsed.data.category))) return;
+  res.status(201).json({ question: await Question.create({ ...parsed.data, createdBy: req.user.sub }) });
+}));
+adminAssessmentsRouter.patch('/questions/:id', asyncHandler(async (req, res) => {
+  const existing = await Question.findById(req.params.id).lean();
+  if (!existing) return res.status(404).json({ error: 'Question not found' });
+  // Validate the merged result so options/answer stay consistent
+  const merged = { ...existing, ...(req.body ?? {}) };
+  const parsed = questionSchema.safeParse({
+    category: merged.category, topic: merged.topic, difficulty: merged.difficulty, text: merged.text, passage: merged.passage,
+    options: merged.options, answer: merged.answer, explanation: merged.explanation, active: merged.active,
+  });
+  if (!parsed.success) return bad(res, parsed);
+  if (!(await checkCategory(res, parsed.data.category))) return;
+  res.json({ question: await Question.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true }) });
+}));
+adminAssessmentsRouter.delete('/questions/:id', asyncHandler(async (req, res) => {
+  // Questions used in past attempts are deactivated, not deleted, so results stay readable
+  const id = req.params.id;
+  const used = (await ExamAttempt.exists({ questionIds: new mongoose.Types.ObjectId(id) })) || (await QuizAttempt.exists({ questionIds: id }));
+  if (used) {
+    await Question.updateOne({ _id: id }, { $set: { active: false } });
+    return res.json({ ok: true, deactivated: true });
+  }
+  const r = await Question.deleteOne({ _id: id });
+  if (!r.deletedCount) return res.status(404).json({ error: 'Question not found' });
+  res.json({ ok: true, deleted: true });
+}));
+
+// ---------------------------------------------------------------- exam configs
+const examSchema = z.object({
+  title: z.string().trim().min(3).max(100),
+  description: z.string().trim().max(500).optional().default(''),
+  categories: z.array(z.string().trim().min(2).max(40)).max(20).optional().default([]),
+  difficulty: z.enum([...DIFFICULTIES, 'mixed']).optional().default('mixed'),
+  questionCount: z.number().int().min(5).max(100),
+  durationMin: z.number().int().min(5).max(180),
+  marksPerCorrect: z.number().min(0.25).max(10).optional().default(1),
+  negativeMark: z.number().min(0).max(5).optional().default(0.25),
+  passPercent: z.number().min(0).max(100).optional().default(50),
+  active: z.boolean().optional().default(true),
+});
+
+async function checkCategories(res, keys) {
+  if (!keys?.length) return true;
+  const found = await QuestionCategory.countDocuments({ key: { $in: keys } });
+  if (found !== new Set(keys).size) {
+    res.status(400).json({ error: 'One or more categories do not exist' });
+    return false;
+  }
+  return true;
+}
+
+adminAssessmentsRouter.get('/exams', asyncHandler(async (_req, res) => {
+  const [configs, stats] = await Promise.all([
+    ExamConfig.find({}).sort({ createdAt: 1 }).lean(),
+    ExamAttempt.aggregate([{ $match: { status: { $ne: 'in_progress' } } }, { $group: { _id: '$configId', attempts: { $sum: 1 }, avg: { $avg: '$result.percent' }, passed: { $sum: { $cond: ['$result.passed', 1, 0] } } } }]),
+  ]);
+  const by = Object.fromEntries(stats.map((s) => [String(s._id), s]));
+  res.json({
+    exams: configs.map((c) => ({ ...c, attempts: by[String(c._id)]?.attempts || 0, averagePercent: by[String(c._id)] ? Math.round(by[String(c._id)].avg) : null, passRate: by[String(c._id)] ? Math.round((by[String(c._id)].passed / by[String(c._id)].attempts) * 100) : null })),
+  });
+}));
+adminAssessmentsRouter.post('/exams', asyncHandler(async (req, res) => {
+  const parsed = examSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  if (!(await checkCategories(res, parsed.data.categories))) return;
+  res.status(201).json({ exam: await ExamConfig.create(parsed.data) });
+}));
+adminAssessmentsRouter.patch('/exams/:id', asyncHandler(async (req, res) => {
+  const parsed = examSchema.partial().safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  if (!(await checkCategories(res, parsed.data.categories))) return;
+  // Running attempts keep their snapshot; changes apply to new attempts only
+  const exam = await ExamConfig.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true, runValidators: true });
+  if (!exam) return res.status(404).json({ error: 'Exam not found' });
+  res.json({ exam });
+}));
+adminAssessmentsRouter.delete('/exams/:id', asyncHandler(async (req, res) => {
+  const used = await ExamAttempt.exists({ configId: req.params.id });
+  if (used) {
+    await ExamConfig.updateOne({ _id: req.params.id }, { $set: { active: false } });
+    return res.json({ ok: true, deactivated: true });
+  }
+  const r = await ExamConfig.deleteOne({ _id: req.params.id });
+  if (!r.deletedCount) return res.status(404).json({ error: 'Exam not found' });
+  res.json({ ok: true, deleted: true });
+}));
+
+// ---------------------------------------------------------------- interview templates
+const templateSchema = z.object({
+  role: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  roleName: z.string().trim().min(2).max(60),
+  category: z.enum(INTERVIEW_CATEGORIES),
+  questions: z.array(z.string().trim().min(10).max(500)).min(3).max(30),
+  active: z.boolean().optional().default(true),
+});
+
+adminAssessmentsRouter.get('/templates', asyncHandler(async (_req, res) => {
+  res.json({ templates: await InterviewTemplate.find({}).sort({ role: 1, category: 1 }).lean() });
+}));
+adminAssessmentsRouter.post('/templates', asyncHandler(async (req, res) => {
+  const parsed = templateSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  res.status(201).json({ template: await InterviewTemplate.create(parsed.data) });
+}));
+adminAssessmentsRouter.patch('/templates/:id', asyncHandler(async (req, res) => {
+  const parsed = templateSchema.partial().safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  const t = await InterviewTemplate.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true, runValidators: true });
+  if (!t) return res.status(404).json({ error: 'Template not found' });
+  res.json({ template: t });
+}));
+adminAssessmentsRouter.delete('/templates/:id', asyncHandler(async (req, res) => {
+  const r = await InterviewTemplate.deleteOne({ _id: req.params.id });
+  if (!r.deletedCount) return res.status(404).json({ error: 'Template not found' });
+  res.json({ ok: true });
+}));
+
+// ---------------------------------------------------------------- results
+adminAssessmentsRouter.get('/results', asyncHandler(async (req, res) => {
+  const parsed = page.extend({ type: z.enum(['exams', 'interviews', 'practice']).default('exams'), configId: z.string().optional() }).safeParse(req.query);
+  if (!parsed.success) return bad(res, parsed);
+  const { type, configId, page: p, limit } = parsed.data;
+  const lookup = { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user', pipeline: [{ $project: { username: 1, email: 1 } }] } };
+  let Model;
+  let match;
+  let project;
+  if (type === 'exams') {
+    Model = ExamAttempt;
+    match = { status: { $ne: 'in_progress' }, ...(configId && mongoose.isValidObjectId(configId) ? { configId: new mongoose.Types.ObjectId(configId) } : {}) };
+    project = { title: '$config.title', status: 1, result: 1, at: '$submittedAt' };
+  } else if (type === 'interviews') {
+    Model = Interview;
+    match = { status: 'completed' };
+    project = { title: { $ifNull: ['$roleName', '$role'] }, category: 1, scores: 1, judgeSource: 1, at: '$completedAt' };
+  } else {
+    Model = QuizAttempt;
+    match = { status: { $ne: 'in_progress' } };
+    project = { title: { $concat: ['$mode', ' · ', '$category'] }, correct: 1, total: 1, status: 1, at: '$createdAt' };
+  }
+  const [total, rows] = await Promise.all([
+    Model.countDocuments(match),
+    Model.aggregate([{ $match: match }, { $sort: { _id: -1 } }, { $skip: (p - 1) * limit }, { $limit: limit }, lookup, { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }, { $project: { ...project, username: '$user.username' } }]),
+  ]);
+  res.json({ type, results: rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
+}));

@@ -14,6 +14,7 @@ import { adminRouter } from './routes/admin.js';
 import { roomsRouter } from './routes/rooms.js';
 import { practiceRouter } from './routes/practice.js';
 import { meRouter } from './routes/me.js';
+import { adminAssessmentsRouter } from './routes/adminAssessments.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -34,6 +35,7 @@ export function createApp() {
   app.use('/api/topics', topicsRouter);
   app.use('/api/debates', debatesRouter);
   app.use('/api/leaderboard', leaderboardRouter);
+  app.use('/api/admin/assessments', adminAssessmentsRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/rooms', roomsRouter);
   app.use('/api/practice', practiceRouter);

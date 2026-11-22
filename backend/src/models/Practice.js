@@ -5,17 +5,24 @@ const QuizAttemptSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     category: { type: String, default: 'mixed' },
-    questionIds: { type: [String], required: true },
+    // Practice mode: topic | random | timed | daily (older attempts: 'timed')
+    mode: { type: String, enum: ['topic', 'random', 'timed', 'daily'], default: 'timed' },
+    topic: { type: String, default: null },
+    difficulty: { type: String, default: null },
+    dailyKey: { type: String, default: null }, // 'YYYY-MM-DD' for daily challenges
+    questionIds: { type: [String], required: true }, // Question _id strings (or legacy keys)
     answers: { type: [Number], default: [] }, // -1 = unanswered
     correct: { type: Number, default: null },
     total: { type: Number, required: true },
-    timeLimitSec: { type: Number, required: true },
+    timeLimitSec: { type: Number, default: null }, // null = untimed practice
     status: { type: String, enum: ['in_progress', 'submitted', 'expired'], default: 'in_progress' },
     submittedAt: { type: Date, default: null },
     durationSec: { type: Number, default: null },
   },
   { timestamps: true }
 );
+// One daily challenge per user per day
+QuizAttemptSchema.index({ userId: 1, dailyKey: 1 }, { unique: true, partialFilterExpression: { dailyKey: { $type: 'string' } } });
 export const QuizAttempt = mongoose.model('QuizAttempt', QuizAttemptSchema);
 
 // Mock interview session.
@@ -23,7 +30,15 @@ const InterviewSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     role: { type: String, required: true },
+    roleName: { type: String, default: '' },
+    category: { type: String, default: 'mixed' },
+    templateId: { type: mongoose.Schema.Types.ObjectId, ref: 'InterviewTemplate', default: null },
+    resumeText: { type: String, default: '', maxlength: 6000 },
     questions: { type: [String], required: true },
+    // Parallel to questions: 'base' | 'followup' | 'resume'
+    kinds: { type: [String], default: [] },
+    plannedBase: { type: Number, default: 5 }, // base + resume questions planned (follow-ups are extra)
+    followUpsUsed: { type: Number, default: 0 },
     answers: { type: [String], default: [] },
     status: { type: String, enum: ['in_progress', 'evaluating', 'completed'], default: 'in_progress' },
     scores: {

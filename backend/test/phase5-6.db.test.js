@@ -8,15 +8,16 @@ import { Debate } from '../src/models/Debate.js';
 import { Room } from '../src/models/Room.js';
 import { XpEvent } from '../src/models/XpEvent.js';
 import { QuizAttempt, Exhibition } from '../src/models/Practice.js';
-import { APTITUDE_QUESTIONS } from '../src/data/aptitudeQuestions.js';
+import { Question } from '../src/models/Assessment.js';
+import { ensureAssessmentSeed } from '../src/services/assessmentSeed.js';
 import { award, onAiDebateCompleted, onRoomCompleted, levelFromXp, eloUpdate, touchStreak } from '../src/services/progress.js';
-import { runExhibition, answerInterview } from '../src/services/practice.js';
+import { runExhibition } from '../src/services/practice.js';
+import { answerInterview } from '../src/services/interviews.js';
 import { heuristicInterview, extractClaims } from '../src/services/ai/practiceAi.js';
 import { signJwt } from '../src/utils/jwt.js';
 import { startServer, request } from '../test-support/server.js';
 import { skipReason, connectFresh, dropAndDisconnect } from '../test-support/realDb.js';
 
-const ANSWER = new Map(APTITUDE_QUESTIONS.map((q) => [q.id, q.answer]));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 describe('progress maths (no DB)', () => {
@@ -68,6 +69,7 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
   before(async () => {
     delete process.env.DISABLE_PROGRESS;
     await connectFresh(`ada_test_phase56_${process.pid}`);
+    await ensureAssessmentSeed();
     topic = await Topic.create({ category: 'Work', title: 'Remote work is better', description: 'Productivity vs culture.' });
     srv = await startServer();
   });
@@ -113,7 +115,7 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
       const p = await api('GET', '/api/me/progress', u);
       assert.equal(p.status, 200);
       assert.ok(p.body.progress.level >= 2);
-      assert.equal(p.body.progress.allBadges.length, 10);
+      assert.equal(p.body.progress.allBadges.length, 12);
       const week = await api('GET', '/api/leaderboard/xp?period=week', u);
       assert.ok(week.body.leaderboard.some((x) => x.username === 'xp_user' && x.xp > 0));
       assert.ok(week.body.leaderboard.every((x, i, a) => i === 0 || a[i - 1].xp >= x.xp), 'sorted by XP');
@@ -130,17 +132,18 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
     });
 
     it('serves 10 questions without answers and marks a perfect quiz', async () => {
-      const start = await api('POST', '/api/practice/aptitude', u, { category: 'logical' });
+      const start = await api('POST', '/api/practice/aptitude', u, { mode: 'random', category: 'logical', count: 10 });
       assert.equal(start.status, 201);
       const quiz = start.body.quiz;
       assert.equal(quiz.questions.length, 10);
       assert.ok(quiz.questions.every((q) => q.answer === undefined && q.explain === undefined), 'answers stay on the server');
       assert.ok(quiz.questions.every((q) => q.category === 'logical'));
+      const ANSWER = new Map((await Question.find({}).lean()).map((q) => [String(q._id), q.answer]));
       const answers = quiz.questions.map((q) => ANSWER.get(q.id));
       const res = await api('POST', `/api/practice/aptitude/${quiz.id}/submit`, u, { answers });
       assert.equal(res.body.result.correct, 10);
       assert.equal(res.body.result.percent, 100);
-      assert.ok(res.body.result.review.every((r) => typeof r.explain === 'string'));
+      assert.ok(res.body.result.review.every((r) => typeof r.explanation === 'string'));
       assert.equal((await api('POST', `/api/practice/aptitude/${quiz.id}/submit`, u, { answers })).status, 409, 'no double submit');
       await wait(100);
       const fresh = await User.findById(u._id);
@@ -149,11 +152,12 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
     });
 
     it('scores wrong and missing answers, and late submissions score zero', async () => {
-      const quiz = (await api('POST', '/api/practice/aptitude', u, {})).body.quiz;
+      const ANSWER = new Map((await Question.find({}).lean()).map((q) => [String(q._id), q.answer]));
+      const quiz = (await api('POST', '/api/practice/aptitude', u, { mode: 'timed' })).body.quiz;
       const answers = quiz.questions.map((q, i) => (i < 4 ? ANSWER.get(q.id) : i < 7 ? (ANSWER.get(q.id) + 1) % 4 : -1));
       assert.equal((await api('POST', `/api/practice/aptitude/${quiz.id}/submit`, u, { answers })).body.result.correct, 4);
 
-      const late = (await api('POST', '/api/practice/aptitude', u, {})).body.quiz;
+      const late = (await api('POST', '/api/practice/aptitude', u, { mode: 'timed' })).body.quiz;
       // createdAt is immutable through Mongoose; backdate via the raw collection
       await QuizAttempt.collection.updateOne({ _id: new mongoose.Types.ObjectId(late.id) }, { $set: { createdAt: new Date(Date.now() - 30 * 60_000) } });
       const r = await api('POST', `/api/practice/aptitude/${late.id}/submit`, u, { answers: late.questions.map((q) => ANSWER.get(q.id)) });
@@ -175,20 +179,20 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
     it('asks 5 questions in order, then judges with a labelled fallback', async () => {
       const u = await mk('iv_user');
       let iv = (await api('POST', '/api/practice/interviews', u, { role: 'software' })).body.interview;
-      assert.equal(iv.total, 5);
+      assert.equal(iv.plannedBase, 5);
       assert.equal(iv.index, 0);
       assert.ok(iv.currentQuestion);
       for (let i = 0; i < 5; i++) {
-        const r = await api('POST', `/api/practice/interviews/${iv.id}/answer`, u, { answer: `Answer ${i}: I led a team of 3 and, as a result, we shipped 20% faster because we automated tests.` });
+        const r = await api('POST', `/api/practice/interviews/${iv.id}/answer`, u, { answer: `Answer ${i}: In my last project I led a team of 3 and, as a result, we shipped 20% faster because we automated our regression tests and reviewed failures every morning with the whole team.` });
         assert.equal(r.status, 200);
         iv = r.body.interview;
       }
       assert.equal(iv.status, 'completed');
       assert.equal(iv.judgeSource, 'heuristic');
       assert.equal(typeof iv.scores.overall, 'number');
-      assert.equal(iv.feedback.perQuestion.length, 5);
+      assert.equal(iv.feedback.perQuestion.length, 5, 'detailed answers get no follow-ups');
       assert.equal((await api('POST', `/api/practice/interviews/${iv.id}/answer`, u, { answer: 'more' })).status, 409);
-      assert.equal((await api('POST', '/api/practice/interviews', u, { role: 'astronaut' })).status, 400);
+      assert.equal((await api('POST', '/api/practice/interviews', u, { role: 'astronaut' })).status, 404);
       await wait(100);
       assert.ok((await User.findById(u._id)).badges.some((b) => b.key === 'interview_ready'));
     });
@@ -198,6 +202,7 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
       const iv = (await api('POST', '/api/practice/interviews', u, { role: 'data' })).body.interview;
       const doc = await mongoose.model('Interview').findById(iv.id);
       doc.answers = ['a', 'b', 'c', 'd'];
+      doc.followUpsUsed = 2;
       await doc.save();
       const fake = async () => ({
         scores: { relevance: 8, structure: 7, clarity: 9, depth: 6, overall: 7.5 },
@@ -256,7 +261,7 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
       const career = (await api('GET', '/api/me/career', u)).body.career;
       assert.equal(career.parts.find((p) => p.key === 'communication').value, 80);
       assert.equal(career.parts.find((p) => p.key === 'aptitude').value, null);
-      assert.ok(career.nextSteps.some((s) => s.to === '/practice/aptitude'));
+      assert.ok(career.nextSteps.some((s) => s.to === '/practice/aptitude' || s.to === '/practice/exams'));
       const empty = (await api('GET', '/api/me/dna', await mk('dna_empty'))).body.dna;
       assert.equal(empty.debates, 0);
     });

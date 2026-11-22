@@ -12,8 +12,11 @@ import { VoiceButton, SpeakButton } from '../components/VoiceInput.jsx';
 import { CoachPanel } from '../components/Coach.jsx';
 
 export function Interview() {
-  const [roles, setRoles] = useState({});
+  const [roles, setRoles] = useState([]);
   const [role, setRole] = useState('software');
+  const [category, setCategory] = useState('mixed');
+  const [resume, setResume] = useState('');
+  const [showResume, setShowResume] = useState(false);
   const [iv, setIv] = useState(null);
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,7 +25,7 @@ export function Interview() {
   const endRef = useRef(null);
 
   useEffect(() => {
-    fetchCatalog().then((c) => setRoles(c.interview.roles)).catch(() => {});
+    fetchCatalog().then((c) => setRoles(c.roles || [])).catch(() => {});
     interviewHistory().then(setHistory).catch(() => {});
   }, []);
   useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [iv?.index]);
@@ -31,7 +34,7 @@ export function Interview() {
     setBusy(true);
     setError(null);
     try {
-      setIv(await startInterview(role));
+      setIv(await startInterview(role, category, showResume ? resume : ''));
       setAnswer('');
     } catch (e) {
       setError(e?.message || 'Could not start');
@@ -59,21 +62,45 @@ export function Interview() {
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12">
         <SectionHeader kicker="Mock interview" title={['Five questions.', 'Real feedback.']} subtitle="Answer like it’s the real thing. Type or use your voice; you’ll get scored on relevance, structure, clarity and depth." />
         <div className="rounded-3xl border border-white/[0.08] p-6">
-          <div className="label-mono">Role</div>
+          <div className="label-mono">Job role</div>
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Role">
-            {Object.entries(roles).map(([k, label]) => (
+            {roles.map((r) => (
               <button
-                key={k}
+                key={r.role}
                 role="radio"
-                aria-checked={role === k}
-                onClick={() => setRole(k)}
-                className={`rounded-full border px-4 py-2 text-sm transition focus-ring ${role === k ? 'border-ember-400 bg-ember-400 text-ink' : 'border-white/15 text-white/75 hover:bg-white/[0.06]'}`}
+                aria-checked={role === r.role}
+                onClick={() => { setRole(r.role); if (!r.categories.includes(category)) setCategory(r.categories[0]); }}
+                className={`rounded-full border px-4 py-2 text-sm transition focus-ring ${role === r.role ? 'border-ember-400 bg-ember-400 text-ink' : 'border-white/15 text-white/75 hover:bg-white/[0.06]'}`}
               >
-                {label}
+                {r.roleName}
               </button>
             ))}
           </div>
-          <Button className="mt-6" size="lg" onClick={begin} disabled={busy || !roles[role]}>
+          <div className="label-mono mt-6">Interview type</div>
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Interview type">
+            {(roles.find((r) => r.role === role)?.categories || []).map((c) => (
+              <button
+                key={c}
+                role="radio"
+                aria-checked={category === c}
+                onClick={() => setCategory(c)}
+                className={`rounded-full border px-4 py-2 text-sm capitalize transition focus-ring ${category === c ? 'border-ember-400 bg-ember-400 text-ink' : 'border-white/15 text-white/75 hover:bg-white/[0.06]'}`}
+              >
+                {c === 'hr' ? 'HR' : c}
+              </button>
+            ))}
+          </div>
+          <label className="mt-6 flex items-center gap-2 text-sm text-white/75">
+            <input type="checkbox" checked={showResume} onChange={(e) => setShowResume(e.target.checked)} className="h-4 w-4 accent-[#E8A06A]" />
+            Personalise with my résumé (adds questions about your projects and skills)
+          </label>
+          {showResume ? (
+            <div className="mt-3">
+              <TextArea className="h-40" maxLength={6000} value={resume} onChange={(e) => setResume(e.target.value)} placeholder="Paste your résumé text: education, projects, skills…" />
+              <div className="mt-1 text-xs text-white/40">{resume.length}/6000 · Used only for this interview’s questions.</div>
+            </div>
+          ) : null}
+          <Button className="mt-6" size="lg" onClick={begin} disabled={busy || !roles.some((r) => r.role === role) || (showResume && resume.trim().length < 40)}>
             {busy ? 'Preparing…' : 'Begin interview →'}
           </Button>
           {error ? <div className="mt-3 text-sm text-ember-300">{error}</div> : null}
@@ -84,7 +111,7 @@ export function Interview() {
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {history.slice(0, 6).map((h) => (
                 <div key={h.id} className="flex items-center justify-between rounded-2xl bg-white/[0.03] px-4 py-3 text-sm">
-                  <span className="text-white/70">{h.roleName}</span>
+                  <span className="text-white/70">{h.roleName} · <span className="capitalize">{h.category === 'hr' ? 'HR' : h.category}</span></span>
                   <span className="font-display">{h.overall ?? '—'}/10</span>
                 </div>
               ))}
@@ -100,14 +127,14 @@ export function Interview() {
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <div className="label-mono">Mock interview · {iv.roleName}</div>
+          <div className="label-mono">Mock interview · {iv.roleName} · {iv.category === 'hr' ? 'HR' : iv.category}{iv.usedResume ? ' · résumé' : ''}</div>
           <div className="mt-2 font-display text-3xl font-semibold">
-            {done ? 'Interview complete' : `Question ${iv.index + 1} of ${iv.total}`}
+            {done ? 'Interview complete' : iv.currentKind === 'followup' ? 'Follow-up question' : `Question ${Math.min(iv.baseAnswered + 1, iv.plannedBase)} of ${iv.plannedBase}`}
           </div>
         </div>
         <div className="flex gap-1.5">
-          {Array.from({ length: iv.total }, (_, i) => (
-            <span key={i} className={`h-2 w-8 rounded-full ${i < iv.index || done ? 'bg-ember-400' : i === iv.index ? 'bg-white/50' : 'bg-white/10'}`} />
+          {Array.from({ length: iv.plannedBase }, (_, i) => (
+            <span key={i} className={`h-2 w-8 rounded-full ${i < iv.baseAnswered || done ? 'bg-ember-400' : i === iv.baseAnswered ? 'bg-white/50' : 'bg-white/10'}`} />
           ))}
         </div>
       </div>
@@ -117,7 +144,7 @@ export function Interview() {
           {iv.transcript.map((t, i) => (
             <div key={i} className="space-y-2">
               <div className="max-w-[90%] rounded-2xl rounded-bl-md bg-white/[0.06] px-4 py-3 text-sm">
-                <div className="label-mono mb-1">Interviewer</div>
+                <div className="label-mono mb-1">Interviewer{t.kind === 'followup' ? ' · follow-up' : t.kind === 'resume' ? ' · from your résumé' : ''}</div>
                 {t.question}
               </div>
               <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-md bg-ember-400/90 px-4 py-3 text-sm text-ink whitespace-pre-wrap">{t.answer || '(no answer)'}</div>
@@ -133,12 +160,12 @@ export function Interview() {
             <motion.div key={iv.index} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
               <div className="max-w-[90%] rounded-2xl rounded-bl-md bg-white/[0.06] px-4 py-3">
                 <div className="flex items-center justify-between">
-                  <span className="label-mono">Interviewer</span>
+                  <span className="label-mono">Interviewer{iv.currentKind === 'followup' ? ' · follow-up' : iv.currentKind === 'resume' ? ' · from your résumé' : ''}</span>
                   <SpeakButton text={iv.currentQuestion} />
                 </div>
                 <div className="mt-1 font-medium">{iv.currentQuestion}</div>
               </div>
-              {busy && iv.index === iv.total - 1 ? (
+              {busy && iv.baseAnswered >= iv.plannedBase - 1 ? (
                 <div className="flex items-center gap-3 text-sm text-white/60">
                   <Spinner /> Evaluating your interview…
                 </div>
@@ -148,7 +175,7 @@ export function Interview() {
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <VoiceButton onText={(t) => setAnswer((a) => (a ? `${a} ${t}` : t))} disabled={busy} />
                     <Button onClick={send} disabled={busy || answer.trim().length < 2}>
-                      {busy ? 'Sending…' : iv.index === iv.total - 1 ? 'Finish & get feedback' : 'Next question →'}
+                      {busy ? 'Sending…' : 'Send answer →'}
                     </Button>
                   </div>
                 </div>

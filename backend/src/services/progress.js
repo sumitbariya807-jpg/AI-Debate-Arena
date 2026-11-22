@@ -42,6 +42,8 @@ export const BADGES = {
   interview_ready: { name: 'Interview Ready', description: 'Complete a mock interview.', icon: '💼', test: (u) => u.stats.interviews >= 1 },
   streak_3: { name: 'On a Roll', description: 'Practise 3 days in a row.', icon: '📅', test: (u) => u.streak.best >= 3 },
   streak_7: { name: 'Week Warrior', description: 'Practise 7 days in a row.', icon: '⚡', test: (u) => u.streak.best >= 7 },
+  exam_pass: { name: 'Exam Passed', description: 'Pass a full mock exam.', icon: '📝', test: (u) => (u.stats.examPasses || 0) >= 1 },
+  daily_3: { name: 'Daily Challenger', description: 'Complete 3 daily challenges.', icon: '🗓️', test: (u) => (u.stats.dailyChallenges || 0) >= 3 },
   gold_league: { name: 'Gold League', description: 'Reach an Elo of 1300 in live debates.', icon: '🥇', test: (u) => u.elo >= 1300 },
 };
 export const BADGE_XP = 25;
@@ -164,7 +166,7 @@ async function checkBadges(userId, now = Date.now()) {
 }
 
 /** Public progress summary for a user document. */
-const DEFAULT_STATS = { aiDebates: 0, aiWins: 0, hvhDebates: 0, hvhWins: 0, quizzes: 0, perfectQuizzes: 0, interviews: 0, bestOverall: 0 };
+const DEFAULT_STATS = { aiDebates: 0, aiWins: 0, hvhDebates: 0, hvhWins: 0, quizzes: 0, perfectQuizzes: 0, interviews: 0, exams: 0, examPasses: 0, dailyChallenges: 0, bestOverall: 0 };
 
 export function progressSummary(rawUser) {
   // Lean documents from accounts created before progress existed lack these fields

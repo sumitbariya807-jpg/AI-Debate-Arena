@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { fetchAdminTopics, fetchAdminStats } from '../api/admin';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { AdminUsers } from '../components/AdminUsers.jsx';
@@ -286,7 +287,7 @@ export function AdminPanel() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-      <SectionHeader kicker="Admin" title="Admin Panel" subtitle="Manage topics, view users, and inspect platform statistics." />
+      <SectionHeader kicker="Admin" title="Admin Panel" subtitle="Manage topics, view users, and inspect platform statistics." actions={<Link to="/admin/assessments"><Button>Assessments admin →</Button></Link>} />
 
       {msg ? (
         <div className="mb-4">

@@ -25,13 +25,15 @@ A web platform for practising debate against an AI opponent. You pick a motion a
   - Players who press at the same moment are paired with each other rather than both waiting.
 - **Invitations & spectating**: hosts can invite a registered user by username (it appears on their dashboard). Every live debate is listed on **Live** and can be watched read-only, with a spectator count.
 - **AI vs AI exhibitions**: two AI debaters argue a motion turn by turn and the judge scores both.
-- **Practice zone**: a timed **aptitude arena** (36-question bank: quantitative, logical, verbal; answers stay on the server until you submit) and **mock interviews** for five roles, judged on relevance, structure, clarity and depth.
-- **Career readiness**: a 0–100 score combining debate communication, aptitude, interview skills and consistency, with suggested next steps.
-- **Progress**: XP and levels, daily streaks, 10 badges, and an **Elo rating with leagues** for live debates. Every award is idempotent.
+- **Smart aptitude preparation**: a database-backed question bank (quantitative, logical, verbal, data interpretation, technical) with topic and difficulty tags. Topic-wise, random and timed practice; a **daily challenge** (5 questions, once a day, +15 XP); explanations after submitting; per-section and per-topic accuracy with recommendations for the weakest topics. Answers stay on the server until you submit.
+- **Online mock exams**: admin-configured tests (sections, question count, duration, marks per correct, negative marking, pass mark). Countdown timer, question palette, autosave of every answer, mark-for-review, and auto-submit at the deadline (a server sweeper also closes abandoned attempts). Scoring happens only on the server; results show a per-section breakdown, explanations and history.
+- **AI mock interviews**: choose a job role and type (technical, behavioural, HR, mixed) from admin-managed templates. Optional résumé text adds up to two questions about your projects and skills. Short or vague answers get up to two contextual follow-ups. The final evaluation scores relevance, structure, clarity and depth, with per-question comments and a history of past interviews. Every AI step has a labelled heuristic fallback when Gemini is unavailable.
+- **Career readiness**: a 0–100 score combining debate communication (30%), aptitude & exams (30%, exams weighted double), interviews (30%) and consistency (10%), with exam pass rate, per-section aptitude and suggested next steps.
+- **Progress**: XP and levels, daily streaks, 12 badges (including exam pass and a 3-day daily-challenge badge), and an **Elo rating with leagues** for live debates. Every award is idempotent.
 - **Debate DNA**: your average scores on each criterion and your argument style (evidence-driven, causal reasoner, challenger, concedes & counters).
 - **Live coach, fact-check and voice**: instant tips while you type, a claim checker, and speech-to-text plus read-aloud through the browser's speech APIs.
 - **Dashboard, leaderboards, results pages**: overall, weekly and monthly XP, and live-rating boards.
-- **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics.
+- **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics. **Assessments admin** (`/admin/assessments`): question bank CRUD with search and filters, categories, mock exam configuration, interview templates, and exam / interview / practice results. Questions or exams that already have attempts are deactivated rather than deleted.
 - **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
 
 ### How the AI parts actually work

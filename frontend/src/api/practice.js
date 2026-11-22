@@ -1,12 +1,26 @@
 import { apiFetch } from './client';
 
 // ---- practice zone
-export const fetchCatalog = () => apiFetch('/api/practice/catalog');
-export const startQuiz = (category) => apiFetch('/api/practice/aptitude', { method: 'POST', body: { category } }).then((r) => r.quiz);
+export const fetchCatalog = () => apiFetch('/api/practice/interviews/catalog');
+
+// aptitude practice: mode = topic | random | timed | daily
+export const fetchAptitudeCatalog = () => apiFetch('/api/practice/aptitude/catalog');
+export const startQuiz = (opts) => apiFetch('/api/practice/aptitude', { method: 'POST', body: opts }).then((r) => r.quiz);
 export const submitQuiz = (id, answers) => apiFetch(`/api/practice/aptitude/${id}/submit`, { method: 'POST', body: { answers } }).then((r) => r.result);
 export const quizHistory = () => apiFetch('/api/practice/aptitude/history').then((r) => r.attempts);
+export const fetchAnalytics = () => apiFetch('/api/practice/analytics');
 
-export const startInterview = (role) => apiFetch('/api/practice/interviews', { method: 'POST', body: { role } }).then((r) => r.interview);
+// mock exams
+export const fetchExams = () => apiFetch('/api/practice/exams').then((r) => r.exams);
+export const examHistory = () => apiFetch('/api/practice/exams/history').then((r) => r.attempts);
+export const startExam = (configId) => apiFetch(`/api/practice/exams/${configId}/start`, { method: 'POST', body: {} }).then((r) => r.attempt);
+export const fetchExamAttempt = (id) => apiFetch(`/api/practice/exam-attempts/${id}`).then((r) => r.attempt);
+export const saveExamAnswer = (id, body) => apiFetch(`/api/practice/exam-attempts/${id}/answer`, { method: 'PATCH', body }).then((r) => r.saved);
+export const submitExam = (id) => apiFetch(`/api/practice/exam-attempts/${id}/submit`, { method: 'POST', body: {} }).then((r) => r.attempt);
+
+// interviews
+export const startInterview = (role, category, resumeText) =>
+  apiFetch('/api/practice/interviews', { method: 'POST', body: { role, category, resumeText } }).then((r) => r.interview);
 export const fetchInterview = (id) => apiFetch(`/api/practice/interviews/${id}`).then((r) => r.interview);
 export const answerInterview = (id, answer) => apiFetch(`/api/practice/interviews/${id}/answer`, { method: 'POST', body: { answer } }).then((r) => r.interview);
 export const interviewHistory = () => apiFetch('/api/practice/interviews/history').then((r) => r.interviews);
@@ -32,3 +46,11 @@ export const declineInvite = (id) => apiFetch(`/api/rooms/invites/${id}/decline`
 export const inviteToRoom = (code, username) => apiFetch(`/api/rooms/${code}/invite`, { method: 'POST', body: { username } });
 export const fetchXpBoard = (period) => apiFetch(`/api/leaderboard/xp?period=${period}`);
 export const fetchEloBoard = () => apiFetch('/api/leaderboard/elo');
+
+// ---- admin: assessments
+const A = '/api/admin/assessments';
+const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== null)).toString();
+export const adminList = (kind, params = {}) => apiFetch(`${A}/${kind}${Object.keys(params).length ? `?${qs(params)}` : ''}`);
+export const adminCreate = (kind, body) => apiFetch(`${A}/${kind}`, { method: 'POST', body });
+export const adminUpdate = (kind, id, body) => apiFetch(`${A}/${kind}/${id}`, { method: 'PATCH', body });
+export const adminDelete = (kind, id) => apiFetch(`${A}/${kind}/${id}`, { method: 'DELETE' });
