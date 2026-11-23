@@ -34,6 +34,12 @@ export function errorHandler(err, req, res, _next) {
     return res.status(409).json({ error: `Duplicate value for ${field}` });
   }
 
+  // Deliberate service errors carry a safe message and a machine code, even
+  // for 5xx (e.g. 503 when the code runner is down)
+  if (err?.name === 'EngineError' && Number.isInteger(err.status)) {
+    return res.status(err.status).json({ error: err.message, code: err.code });
+  }
+
   const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) {
     console.error(`[error] ${req.method} ${req.originalUrl}`, err);

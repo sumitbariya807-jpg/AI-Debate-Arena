@@ -1,0 +1,12 @@
+{
+  "name": "ai-debate-arena-runner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated code execution service for coding rounds (no dependencies).",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": { "node": ">=20" }
+}

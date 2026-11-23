@@ -35,6 +35,7 @@ const UserSchema = new mongoose.Schema(
       exams: { type: Number, default: 0 },
       examPasses: { type: Number, default: 0 },
       dailyChallenges: { type: Number, default: 0 },
+      codingSolved: { type: Number, default: 0 },
       bestOverall: { type: Number, default: 0 },
     },
   },

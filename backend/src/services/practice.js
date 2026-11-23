@@ -1,5 +1,6 @@
 // Practice zone (aptitude, interviews), AI vs AI exhibitions, Debate DNA and
 // career readiness.
+import { codingSummary } from './coding.js';
 import mongoose from 'mongoose';
 import { QuizAttempt, Interview, Exhibition } from '../models/Practice.js';
 import { ExamAttempt } from '../models/Assessment.js';
@@ -101,13 +102,14 @@ export async function debateDna(userId) {
 }
 
 export async function careerReadiness(userId) {
-  const [user, dna, practices, exams, interviews, analytics] = await Promise.all([
+  const [user, dna, practices, exams, interviews, analytics, coding] = await Promise.all([
     User.findById(userId).lean(),
     debateDna(userId),
     QuizAttempt.find({ userId, status: 'submitted' }).sort({ createdAt: -1 }).limit(15).lean(),
     ExamAttempt.find({ userId, status: { $ne: 'in_progress' } }).sort({ submittedAt: -1 }).limit(10).lean(),
     Interview.find({ userId, status: 'completed' }).sort({ createdAt: -1 }).limit(5).lean(),
     assessmentAnalytics(userId),
+    codingSummary(userId),
   ]);
   const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const communication = dna.averages ? avg(CRITERIA.map((c) => dna.averages[c]).filter((v) => v !== null)) * 10 : null;
@@ -137,6 +139,7 @@ export async function careerReadiness(userId) {
     const to = { communication: '/topics', aptitude: '/practice/aptitude', interview: '/practice/interview' }[weakest.key];
     nextSteps.push({ text: `Your weakest area is ${weakest.label.toLowerCase()}. A few more sessions there will move your score most.`, to });
   }
+  if (coding.totalProblems && !coding.solved) nextSteps.push({ text: 'Solve your first coding problem.', to: '/practice/coding' });
   if ((user?.streak?.current || 0) < 3) nextSteps.push({ text: 'Practise on 3 days in a row to build a streak.', to: '/practice' });
 
   return {
@@ -147,6 +150,7 @@ export async function careerReadiness(userId) {
     examsTaken: exams.length,
     examPassRate: exams.length ? Math.round((exams.filter((e) => e.result?.passed).length / exams.length) * 100) : null,
     aptitudeByCategory: analytics.categories,
+    coding,
     nextSteps: nextSteps.slice(0, 5),
     band: score >= 80 ? 'Interview-ready' : score >= 60 ? 'Getting there' : score >= 40 ? 'Building foundations' : 'Just starting',
   };

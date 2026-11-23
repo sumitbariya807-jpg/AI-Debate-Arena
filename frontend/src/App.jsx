@@ -23,6 +23,8 @@ import { ExhibitionStart, ExhibitionView } from './pages/Exhibition.jsx';
 import { FactCheck } from './pages/FactCheck.jsx';
 import { Live } from './pages/Live.jsx';
 import { ExamList, ExamAttempt } from './pages/Exams.jsx';
+import { CodingList, CodingProblem } from './pages/Coding.jsx';
+import { StudyPlan } from './pages/StudyPlan.jsx';
 import { AdminAssessments } from './pages/AdminAssessments.jsx';
 
 export default function App() {
@@ -46,6 +48,9 @@ export default function App() {
           <Route path="practice/aptitude" element={<Aptitude />} />
           <Route path="practice/interview" element={<Interview />} />
           <Route path="practice/exams" element={<ExamList />} />
+          <Route path="practice/coding" element={<CodingList />} />
+          <Route path="practice/coding/:slug" element={<CodingProblem />} />
+          <Route path="practice/plan" element={<StudyPlan />} />
           <Route path="practice/exams/attempt/:id" element={<ExamAttempt />} />
           <Route path="practice/exhibition" element={<ExhibitionStart />} />
           <Route path="practice/exhibition/:id" element={<ExhibitionView />} />

@@ -27,6 +27,8 @@ A web platform for practising debate against an AI opponent. You pick a motion a
 - **AI vs AI exhibitions**: two AI debaters argue a motion turn by turn and the judge scores both.
 - **Smart aptitude preparation**: a database-backed question bank (quantitative, logical, verbal, data interpretation, technical) with topic and difficulty tags. Topic-wise, random and timed practice; a **daily challenge** (5 questions, once a day, +15 XP); explanations after submitting; per-section and per-topic accuracy with recommendations for the weakest topics. Answers stay on the server until you submit.
 - **Online mock exams**: admin-configured tests (sections, question count, duration, marks per correct, negative marking, pass mark). Countdown timer, question palette, autosave of every answer, mark-for-review, and auto-submit at the deadline (a server sweeper also closes abandoned attempts). Scoring happens only on the server; results show a per-section breakdown, explanations and history.
+- **Coding round**: 8 starter problems (admin can add more) solved in JavaScript, Python, C, C++ or Java, in a syntax-highlighted editor (CodeMirror) with auto-indent, bracket matching and per-language drafts. Programs read stdin and print stdout. Run the visible samples or your own input as often as you like; a submission is judged against hidden tests too (accepted / wrong answer / runtime error / time limit / compilation error). Hidden tests are never sent to the browser. XP is awarded once per problem.
+- **Study plan**: pick 1–4 weeks and minutes per day; the server builds a day-by-day schedule from your own results (weakest topics first, untried sections next) with a daily challenge every day, topic drills, coding problems, interviews and a weekly mock exam. Tick tasks off on the plan page or the dashboard.
 - **AI mock interviews**: choose a job role and type (technical, behavioural, HR, mixed) from admin-managed templates. Optional résumé text adds up to two questions about your projects and skills. Short or vague answers get up to two contextual follow-ups. The final evaluation scores relevance, structure, clarity and depth, with per-question comments and a history of past interviews. Every AI step has a labelled heuristic fallback when Gemini is unavailable.
 - **Career readiness**: a 0–100 score combining debate communication (30%), aptitude & exams (30%, exams weighted double), interviews (30%) and consistency (10%), with exam pass rate, per-section aptitude and suggested next steps.
 - **Progress**: XP and levels, daily streaks, 12 badges (including exam pass and a 3-day daily-challenge badge), and an **Elo rating with leagues** for live debates. Every award is idempotent.
@@ -153,6 +155,29 @@ MongoDB
 ```
 
 Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backend/test/`), `frontend/` (React app), `docker-compose.yml`, `Jenkinsfile`.
+
+## Code runner (coding round)
+
+Submitted code never runs inside the backend. It goes to the separate `runner/` service (Node 20, Python 3, gcc/g++, OpenJDK 17).
+
+Container-level isolation (see `docker-compose.yml`):
+
+- internal-only network: no internet access, and the port isn't published to the host;
+- read-only filesystem, except a 128 MB `/tmp` tmpfs for each run's files;
+- non-root user, all Linux capabilities dropped, `no-new-privileges`, Docker's default seccomp profile;
+- 1 GB memory with no swap, 1 CPU, a 256-process cap, and `tini` as PID 1 to reap orphans;
+- **optional gVisor**: set `RUNNER_RUNTIME=runsc` in `.env` to run the container on gVisor's user-space kernel, so a kernel exploit in user code doesn't reach the host kernel. gVisor has to be installed on the Docker host first (Linux; not available on Docker Desktop for Windows/macOS).
+
+Per-run limits (`runner/src/execute.js`):
+
+- a fresh temp directory and an empty environment (no secrets reach user code);
+- wall-clock timeout, CPU-time, file-size, open-file and (for native code and Python) address-space and process-count ulimits;
+- capped output;
+- each program runs in its own process group, which is killed when it exits or times out, so background or forked processes can't outlive it.
+
+`docker compose exec runner node test/selftest.js` checks every language and these limits (infinite loop, memory bomb, fork bomb, background child, network, filesystem, environment).
+
+The backend authenticates to the runner with `RUNNER_TOKEN` (set in the root `.env`). If the runner is down or not configured, the coding endpoints return `503` with code `RUNNER_UNAVAILABLE` and the page says so; everything else keeps working. For local development without Docker, run `npm start` in `runner/` with `RUNNER_TOKEN` set, and give the backend `RUNNER_URL=http://localhost:4000` and the same token. Only the languages installed on that machine will work.
 
 ## Security notes
 

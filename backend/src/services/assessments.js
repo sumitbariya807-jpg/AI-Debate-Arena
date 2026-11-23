@@ -47,7 +47,7 @@ export const publicQuestion = (q) => ({
 });
 const reviewQuestion = (q) => ({ ...publicQuestion(q), answer: q.answer, explanation: q.explanation });
 
-async function activeCategoryKeys() {
+export async function activeCategoryKeys() {
   return (await QuestionCategory.find({ active: true }).select('key').lean()).map((c) => c.key);
 }
 

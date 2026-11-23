@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Radar, Line } from 'react-chartjs-2';
 import { Chart as ChartJS, RadialLinearScale, PointElement, LineElement, Filler, Tooltip, CategoryScale, LinearScale } from 'chart.js';
 import { fetchMyDebates } from '../api/debates';
-import { fetchProgress, fetchDna, fetchCareer, fetchMyRooms, fetchInvites, declineInvite } from '../api/practice';
+import { fetchProgress, fetchDna, fetchCareer, fetchMyRooms, fetchInvites, declineInvite, fetchAnalytics, fetchPlan, setPlanTask } from '../api/practice';
+import { TaskRow } from './StudyPlan.jsx';
 import { joinRoom } from '../api/rooms';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { RollingNumber } from '../components/RollingNumber.jsx';
@@ -46,10 +47,14 @@ export function Dashboard() {
   const [rooms, setRooms] = useState([]);
   const [invites, setInvites] = useState([]);
 
+  const [analytics, setAnalytics] = useState(null);
+  const [plan, setPlan] = useState(null);
   useEffect(() => {
     fetchProgress().then(setProgress).catch(() => {});
     fetchDna().then(setDna).catch(() => {});
     fetchCareer().then(setCareer).catch(() => {});
+    fetchAnalytics().then(setAnalytics).catch(() => {});
+    fetchPlan().then(setPlan).catch(() => {});
     fetchMyDebates().then((d) => setDebates(d || [])).catch(() => {});
     fetchMyRooms().then(setRooms).catch(() => {});
     fetchInvites().then(setInvites).catch(() => {});
@@ -234,6 +239,47 @@ export function Dashboard() {
           {progress?.badges?.length ? (
             <div className="mt-4 text-xs text-white/55">Latest: {progress.badges[progress.badges.length - 1].icon} {progress.badges[progress.badges.length - 1].name}</div>
           ) : null}
+        </Reveal>
+      </div>
+
+      {/* Assessments + today's plan */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-12">
+        <Reveal className={`${card} lg:col-span-7`}>
+          <div className="flex items-baseline justify-between">
+            <div className="label-mono">Placement prep</div>
+            <Link to="/practice" className="text-sm text-ember-300">Practice zone →</Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Stat label="Mock exams" hint={career?.examPassRate !== null && career?.examPassRate !== undefined ? `${career.examPassRate}% passed` : 'none yet'}>{career?.examsTaken ?? 0}</Stat>
+            <Stat label="Exam average" hint="score after negative marking">{analytics?.averageExamPercent ?? '—'}{analytics?.averageExamPercent !== null && analytics?.averageExamPercent !== undefined ? '%' : ''}</Stat>
+            <Stat label="Interviews" hint={analytics?.interviews?.average ? `avg ${analytics.interviews.average}/10` : 'none yet'}>{analytics?.interviews?.count ?? 0}</Stat>
+            <Stat label="Coding" hint={career?.coding ? `of ${career.coding.totalProblems} problems` : ''}>{career?.coding?.solved ?? 0}</Stat>
+          </div>
+          {career?.aptitudeByCategory && Object.keys(career.aptitudeByCategory).length ? (
+            <div className="mt-5 grid gap-x-6 gap-y-2 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+              {Object.entries(career.aptitudeByCategory).map(([k, v]) => (
+                <Meter key={k} label={k.replace('_', ' ')} value={v.accuracy} max={100} suffix="%" color={v.accuracy >= 70 ? 'bg-sage-400' : 'bg-ember-400'} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-5 border-t border-white/[0.06] pt-4 text-sm text-white/55">Do the <Link to="/practice/aptitude" className="text-ember-300 underline">daily challenge</Link> to see your accuracy by section.</div>
+          )}
+          {analytics?.weakest?.length ? <div className="mt-4 text-xs text-white/55">Weakest: {analytics.weakest.map((w) => `${w.topic} (${w.accuracy}%)`).join(' · ')}</div> : null}
+        </Reveal>
+        <Reveal delay={0.05} className={`${card} lg:col-span-5`}>
+          <div className="flex items-baseline justify-between">
+            <div className="label-mono">Today’s plan</div>
+            <Link to="/practice/plan" className="text-sm text-ember-300">{plan ? `${plan.progress.percent}% done →` : 'Build one →'}</Link>
+          </div>
+          {plan?.today ? (
+            <div className="mt-4 space-y-2">
+              {plan.today.tasks.map((t, j) => (
+                <TaskRow key={j} task={t} onToggle={(v) => setPlanTask(plan.todayIndex, j, v).then(setPlan).catch(() => {})} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4"><EmptyState title={plan ? 'Nothing scheduled today' : 'No study plan yet'} action={<Link to="/practice/plan"><Button size="sm">{plan ? 'Open plan' : 'Build my plan'}</Button></Link>}>{plan ? 'Your plan has finished or starts later.' : 'Get a day-by-day schedule built from your weakest topics.'}</EmptyState></div>
+          )}
         </Reveal>
       </div>
 

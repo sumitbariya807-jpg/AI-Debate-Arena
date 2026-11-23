@@ -115,7 +115,7 @@ describe('Phase 4–6 features (real MongoDB)', { skip: skipReason }, () => {
       const p = await api('GET', '/api/me/progress', u);
       assert.equal(p.status, 200);
       assert.ok(p.body.progress.level >= 2);
-      assert.equal(p.body.progress.allBadges.length, 12);
+      assert.equal(p.body.progress.allBadges.length, 13);
       const week = await api('GET', '/api/leaderboard/xp?period=week', u);
       assert.ok(week.body.leaderboard.some((x) => x.username === 'xp_user' && x.xp > 0));
       assert.ok(week.body.leaderboard.every((x, i, a) => i === 0 || a[i - 1].xp >= x.xp), 'sorted by XP');

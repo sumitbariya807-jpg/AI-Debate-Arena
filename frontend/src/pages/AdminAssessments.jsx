@@ -7,12 +7,14 @@ import { Input } from '../components/Input.jsx';
 import { TextArea } from '../components/TextArea.jsx';
 import { Pill, EmptyState } from '../components/Bits.jsx';
 import { Spinner } from '../components/Spinner.jsx';
+import { AdminCodingTab } from '../components/AdminCodingTab.jsx';
 
 const TABS = [
   ['questions', 'Question bank'],
   ['categories', 'Categories'],
   ['exams', 'Mock exams'],
   ['templates', 'Interview templates'],
+  ['coding', 'Coding problems'],
   ['results', 'Results'],
 ];
 const field = 'w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-sm text-white focus-ring';
@@ -347,7 +349,7 @@ function ResultsTab({ flash }) {
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {['exams', 'interviews', 'practice'].map((t) => (
+        {['exams', 'interviews', 'practice', 'coding'].map((t) => (
           <button key={t} onClick={() => { setType(t); setPage(1); }} aria-pressed={type === t} className={`rounded-full px-4 py-2 text-sm capitalize ${type === t ? 'bg-stone-100 text-ink' : 'border border-white/12 text-white/70'}`}>{t}</button>
         ))}
       </div>
@@ -360,6 +362,7 @@ function ResultsTab({ flash }) {
               <span className="min-w-0 flex-1 truncate capitalize text-white/70">{r.title}{r.category ? ` · ${r.category}` : ''}</span>
               {type === 'exams' ? <><Pill tone={r.result?.passed ? 'sage' : 'ember'}>{r.result?.passed ? 'Passed' : 'Not passed'}</Pill><span className="w-24 text-right font-display">{r.result?.percent}%</span></> : null}
               {type === 'interviews' ? <><Pill>{r.judgeSource === 'gemini' ? 'AI judged' : 'Heuristic'}</Pill><span className="w-24 text-right font-display">{r.scores?.overall ?? '—'}/10</span></> : null}
+              {type === 'coding' ? <><Pill tone={r.status === 'accepted' ? 'sage' : 'ember'}>{String(r.status).replace('_', ' ')}</Pill><span className="w-24 text-right font-display">{r.passed}/{r.total}</span></> : null}
               {type === 'practice' ? <span className="w-24 text-right font-display">{r.status === 'expired' ? 'timed out' : `${r.correct}/${r.total}`}</span> : null}
             </div>
           ))}
@@ -402,6 +405,7 @@ export function AdminAssessments() {
       {tab === 'categories' ? <CategoriesTab categories={categories} reload={reloadCats} flash={flash} /> : null}
       {tab === 'exams' ? <ExamsTab categories={categories} flash={flash} /> : null}
       {tab === 'templates' ? <TemplatesTab flash={flash} /> : null}
+      {tab === 'coding' ? <AdminCodingTab flash={flash} /> : null}
       {tab === 'results' ? <ResultsTab flash={flash} /> : null}
     </div>
   );

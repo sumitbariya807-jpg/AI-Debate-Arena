@@ -21,6 +21,9 @@ import {
   examHistory,
   assessmentAnalytics,
 } from '../services/assessments.js';
+import { listProblems, getProblem, runSamples, submitSolution, codingSummary } from '../services/coding.js';
+import { generatePlan, getPlan, setTaskDone, deletePlan } from '../services/studyPlan.js';
+import { User } from '../models/User.js';
 import { interviewCatalog, startInterview, getInterview, answerInterview, interviewHistory } from '../services/interviews.js';
 
 export const practiceRouter = Router();
@@ -140,4 +143,60 @@ practiceRouter.post('/fact-check', limitAi, asyncHandler(async (req, res) => {
   const parsed = z.object({ text: z.string().min(3).max(4000) }).safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'text is required (3–4000 characters)' });
   res.json(await factCheck({ text: parsed.data.text }));
+}));
+
+// ---------------------------------------------------------------- coding round
+// Each run/submit executes code in the runner, so cap it per user.
+const codeLimiter = createRateLimiter({ windowMs: 60_000, max: 12 });
+const limitCode = rateLimitMiddleware(codeLimiter, { message: 'Too many code runs. Wait a minute and try again.' });
+const codeSchema = z.object({
+  language: z.enum(['javascript', 'python', 'c', 'cpp', 'java']),
+  code: z.string().min(1).max(50_000),
+  customInput: z.string().max(100_000).optional(),
+});
+
+practiceRouter.get('/coding', asyncHandler(async (req, res) => {
+  const [problems, summary] = await Promise.all([listProblems(req.user.sub), codingSummary(req.user.sub)]);
+  res.json({ problems, summary });
+}));
+practiceRouter.get('/coding/:slug', asyncHandler(async (req, res) => {
+  res.json({ problem: await getProblem(req.params.slug, req.user.sub) });
+}));
+practiceRouter.post('/coding/:slug/run', limitCode, asyncHandler(async (req, res) => {
+  const parsed = codeSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send language (javascript, python, c, cpp or java) and code' });
+  res.json({ run: await runSamples({ slug: req.params.slug, ...parsed.data }) });
+}));
+practiceRouter.post('/coding/:slug/submit', limitCode, asyncHandler(async (req, res) => {
+  const parsed = codeSchema.omit({ customInput: true }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send language (javascript, python, c, cpp or java) and code' });
+  res.status(201).json({ submission: await submitSolution({ userId: req.user.sub, slug: req.params.slug, ...parsed.data }) });
+}));
+
+// ---------------------------------------------------------------- study plan
+practiceRouter.get('/plan', asyncHandler(async (req, res) => {
+  res.json({ plan: await getPlan(req.user.sub) });
+}));
+practiceRouter.post('/plan', asyncHandler(async (req, res) => {
+  const parsed = z
+    .object({
+      weeks: z.number().int().min(1).max(4).default(2),
+      minutesPerDay: z.number().int().min(15).max(180).default(45),
+      goal: z.string().trim().max(120).optional().default(''),
+    })
+    .safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'weeks 1–4 and minutesPerDay 15–180' });
+  const user = await User.findById(req.user.sub).select('targetRole').lean();
+  res.status(201).json({ plan: await generatePlan(req.user.sub, { ...parsed.data, targetRole: user?.targetRole || '' }) });
+}));
+practiceRouter.patch('/plan/days/:day/tasks/:task', asyncHandler(async (req, res) => {
+  const day = Number(req.params.day);
+  const task = Number(req.params.task);
+  const parsed = z.object({ done: z.boolean() }).safeParse(req.body ?? {});
+  if (!Number.isInteger(day) || !Number.isInteger(task) || day < 0 || task < 0 || !parsed.success) return res.status(400).json({ error: 'Send { done: true|false }' });
+  res.json({ plan: await setTaskDone(req.user.sub, day, task, parsed.data.done) });
+}));
+practiceRouter.delete('/plan', asyncHandler(async (req, res) => {
+  await deletePlan(req.user.sub);
+  res.json({ ok: true });
 }));

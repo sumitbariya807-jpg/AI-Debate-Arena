@@ -68,13 +68,13 @@ pipeline {
       steps {
         // Bring up the whole stack and check the backend reports a healthy DB.
         // A throwaway JWT secret is generated for this run only.
-        sh 'JWT_SECRET="$(openssl rand -hex 32)" docker compose -p "ada-ci-$BUILD_NUMBER" up -d --build --wait'
+        sh 'JWT_SECRET="$(openssl rand -hex 32)" RUNNER_TOKEN="$(openssl rand -hex 24)" docker compose -p "ada-ci-$BUILD_NUMBER" up -d --build --wait'
         sh 'curl -fsS http://localhost:3001/health'
         sh 'curl -fsS -o /dev/null http://localhost:5173/'
       }
       post {
         // compose validates JWT_SECRET even on `down`; any value works here
-        always { sh 'JWT_SECRET=teardown-only docker compose -p "ada-ci-$BUILD_NUMBER" down -v || true' }
+        always { sh 'JWT_SECRET=teardown-only RUNNER_TOKEN=teardown-only-token docker compose -p "ada-ci-$BUILD_NUMBER" down -v || true' }
       }
     }
   }

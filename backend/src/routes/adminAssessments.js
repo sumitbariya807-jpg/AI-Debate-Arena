@@ -9,6 +9,7 @@ import { requireAdmin } from '../middleware/role.js';
 import { validateObjectIdParam } from '../middleware/validateObjectId.js';
 import { QuestionCategory, Question, ExamConfig, ExamAttempt, InterviewTemplate, DIFFICULTIES, INTERVIEW_CATEGORIES } from '../models/Assessment.js';
 import { Interview, QuizAttempt } from '../models/Practice.js';
+import { CodingProblem, CodeSubmission } from '../models/Coding.js';
 
 export const adminAssessmentsRouter = Router();
 adminAssessmentsRouter.use(authMiddleware, requireAdmin);
@@ -214,9 +215,62 @@ adminAssessmentsRouter.delete('/templates/:id', asyncHandler(async (req, res) =>
   res.json({ ok: true });
 }));
 
+// ---------------------------------------------------------------- coding problems
+const codeTest = z.object({ input: z.string().max(100_000), expected: z.string().max(100_000), hidden: z.boolean().optional().default(false) });
+const problemSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{2,60}$/, 'lowercase letters, digits and -'),
+  title: z.string().trim().min(2).max(120),
+  difficulty: z.enum(DIFFICULTIES),
+  topic: z.string().trim().toLowerCase().min(2).max(60),
+  statement: z.string().trim().min(10).max(6000),
+  inputFormat: z.string().max(2000).optional().default(''),
+  outputFormat: z.string().max(2000).optional().default(''),
+  starter: z.object({ javascript: z.string().max(10_000).optional().default(''), python: z.string().max(10_000).optional().default(''), c: z.string().max(10_000).optional().default(''), cpp: z.string().max(10_000).optional().default(''), java: z.string().max(10_000).optional().default('') }).optional().default({}),
+  tests: z.array(codeTest).min(1).max(30).refine((t) => t.some((x) => !x.hidden), 'At least one test must be visible as a sample'),
+  timeLimitMs: z.number().int().min(500).max(10_000).optional().default(2000),
+  xp: z.number().int().min(0).max(200).optional().default(30),
+  active: z.boolean().optional().default(true),
+});
+
+adminAssessmentsRouter.get('/coding', asyncHandler(async (_req, res) => {
+  const [problems, stats] = await Promise.all([
+    CodingProblem.find({}).sort({ createdAt: 1 }).lean(),
+    CodeSubmission.aggregate([{ $group: { _id: '$problemId', submissions: { $sum: 1 }, accepted: { $sum: { $cond: [{ $eq: ['$status', 'accepted'] }, 1, 0] } }, solvers: { $addToSet: { $cond: [{ $eq: ['$status', 'accepted'] }, '$userId', null] } } } }]),
+  ]);
+  const by = new Map(stats.map((s) => [String(s._id), s]));
+  res.json({
+    problems: problems.map((p) => {
+      const s = by.get(String(p._id));
+      return { ...p, submissions: s?.submissions || 0, solvers: s ? s.solvers.filter(Boolean).length : 0, acceptance: s?.submissions ? Math.round((s.accepted / s.submissions) * 100) : null };
+    }),
+  });
+}));
+adminAssessmentsRouter.post('/coding', asyncHandler(async (req, res) => {
+  const parsed = problemSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  res.status(201).json({ problem: await CodingProblem.create(parsed.data) });
+}));
+adminAssessmentsRouter.patch('/coding/:id', asyncHandler(async (req, res) => {
+  const parsed = problemSchema.partial().safeParse(req.body ?? {});
+  if (!parsed.success) return bad(res, parsed);
+  const p = await CodingProblem.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true, runValidators: true });
+  if (!p) return res.status(404).json({ error: 'Problem not found' });
+  res.json({ problem: p });
+}));
+adminAssessmentsRouter.delete('/coding/:id', asyncHandler(async (req, res) => {
+  // Problems with submissions are hidden, not deleted, so history stays readable
+  if (await CodeSubmission.exists({ problemId: req.params.id })) {
+    await CodingProblem.updateOne({ _id: req.params.id }, { $set: { active: false } });
+    return res.json({ ok: true, deactivated: true });
+  }
+  const r = await CodingProblem.deleteOne({ _id: req.params.id });
+  if (!r.deletedCount) return res.status(404).json({ error: 'Problem not found' });
+  res.json({ ok: true, deleted: true });
+}));
+
 // ---------------------------------------------------------------- results
 adminAssessmentsRouter.get('/results', asyncHandler(async (req, res) => {
-  const parsed = page.extend({ type: z.enum(['exams', 'interviews', 'practice']).default('exams'), configId: z.string().optional() }).safeParse(req.query);
+  const parsed = page.extend({ type: z.enum(['exams', 'interviews', 'practice', 'coding']).default('exams'), configId: z.string().optional() }).safeParse(req.query);
   if (!parsed.success) return bad(res, parsed);
   const { type, configId, page: p, limit } = parsed.data;
   const lookup = { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user', pipeline: [{ $project: { username: 1, email: 1 } }] } };
@@ -231,6 +285,10 @@ adminAssessmentsRouter.get('/results', asyncHandler(async (req, res) => {
     Model = Interview;
     match = { status: 'completed' };
     project = { title: { $ifNull: ['$roleName', '$role'] }, category: 1, scores: 1, judgeSource: 1, at: '$completedAt' };
+  } else if (type === 'coding') {
+    Model = CodeSubmission;
+    match = {};
+    project = { title: '$problem.title', language: 1, status: 1, passed: 1, total: 1, at: '$createdAt' };
   } else {
     Model = QuizAttempt;
     match = { status: { $ne: 'in_progress' } };
@@ -238,7 +296,7 @@ adminAssessmentsRouter.get('/results', asyncHandler(async (req, res) => {
   }
   const [total, rows] = await Promise.all([
     Model.countDocuments(match),
-    Model.aggregate([{ $match: match }, { $sort: { _id: -1 } }, { $skip: (p - 1) * limit }, { $limit: limit }, lookup, { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }, { $project: { ...project, username: '$user.username' } }]),
+    Model.aggregate([{ $match: match }, { $sort: { _id: -1 } }, { $skip: (p - 1) * limit }, { $limit: limit }, lookup, ...(type === 'coding' ? [{ $lookup: { from: 'codingproblems', localField: 'problemId', foreignField: '_id', as: 'problem', pipeline: [{ $project: { title: 1 } }] } }, { $unwind: { path: '$problem', preserveNullAndEmptyArrays: true } }] : []), { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }, { $project: { ...project, username: '$user.username' } }]),
   ]);
   res.json({ type, results: rows, total, page: p, pages: Math.max(1, Math.ceil(total / limit)) });
 }));

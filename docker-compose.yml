@@ -34,10 +34,16 @@ services:
       CORS_ORIGIN: ${PUBLIC_APP_URL:-http://localhost:5173}
       # The Atlas DNS workaround is only for mongodb+srv:// URIs; not needed here
       DNS_SERVERS: ${DNS_SERVERS:-system}
+      # Coding rounds: the isolated runner service below
+      RUNNER_URL: http://runner:4000
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?Set RUNNER_TOKEN in the root .env (see .env.example)}
+    networks: [default, sandbox]
     ports:
       - "3001:3001"
     depends_on:
       mongo:
+        condition: service_healthy
+      runner:
         condition: service_healthy
 
   frontend:
@@ -53,6 +59,41 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  # Runs submitted code for coding rounds. Locked down: internal-only network
+  # (no internet, not published to the host), read-only filesystem with a
+  # small tmpfs, non-root user, no Linux capabilities, and memory/CPU/PID caps.
+  runner:
+    build:
+      context: ./runner
+    # Set RUNNER_RUNTIME=runsc in .env to run it under gVisor (a user-space
+    # kernel) for much stronger isolation. gVisor must be installed on the
+    # Docker host first: https://gvisor.dev/docs/user_guide/install/
+    runtime: ${RUNNER_RUNTIME:-runc}
+    # tini as PID 1 reaps orphaned processes left by killed programs
+    init: true
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?Set RUNNER_TOKEN in the root .env (see .env.example)}
+      RUNNER_CONCURRENCY: "2"
+    networks: [sandbox]
+    read_only: true
+    tmpfs:
+      # exec is needed to run compiled C/C++ programs; the rest of the
+      # filesystem stays read-only
+      - /tmp:size=128m,mode=1777,exec
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    ulimits:
+      nproc: 512
+      core: 0
+
+networks:
+  sandbox:
+    internal: true
 
 volumes:
   mongo_data:

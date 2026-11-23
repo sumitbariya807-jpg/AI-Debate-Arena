@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fetchAptitudeCatalog, startQuiz, submitQuiz, quizHistory, fetchAnalytics } from '../api/practice';
 import { SectionHeader } from '../components/SectionHeader.jsx';
 import { Button } from '../components/Button.jsx';
@@ -18,9 +18,12 @@ export function Aptitude() {
   const [catalog, setCatalog] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [history, setHistory] = useState([]);
-  const [mode, setMode] = useState('random');
-  const [category, setCategory] = useState('');
-  const [topic, setTopic] = useState('');
+  // Study-plan links prefill the builder: ?mode=topic&category=…&topic=…
+  const [params] = useSearchParams();
+  const initialMode = ['topic', 'random', 'timed'].includes(params.get('mode')) ? params.get('mode') : 'random';
+  const [mode, setMode] = useState(initialMode);
+  const [category, setCategory] = useState(params.get('category') || '');
+  const [topic, setTopic] = useState(params.get('topic') || '');
   const [difficulty, setDifficulty] = useState('');
   const [count, setCount] = useState(10);
 

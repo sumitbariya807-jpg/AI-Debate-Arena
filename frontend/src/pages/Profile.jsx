@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { updateProfile, fetchProgress } from '../api/practice';
+import { Link } from 'react-router-dom';
+import { updateProfile, fetchProgress, fetchCareer, fetchAnalytics } from '../api/practice';
 import { SectionHeader } from '../components/SectionHeader.jsx';
 import { Button } from '../components/Button.jsx';
 import { Input } from '../components/Input.jsx';
 import { TextArea } from '../components/TextArea.jsx';
-import { Avatar, AVATAR_COLORS, Pill } from '../components/Bits.jsx';
+import { Avatar, AVATAR_COLORS, Pill, Stat, Meter } from '../components/Bits.jsx';
 
 export function Profile() {
   const { user, refreshUser } = useAuth();
@@ -13,12 +14,16 @@ export function Profile() {
   const [progress, setProgress] = useState(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [career, setCareer] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
 
   useEffect(() => {
     if (user) setForm({ fullName: user.fullName || '', bio: user.bio || '', avatarColor: user.avatarColor || 'amber', targetRole: user.targetRole || '' });
   }, [user]);
   useEffect(() => {
     fetchProgress().then(setProgress).catch(() => {});
+    fetchCareer().then(setCareer).catch(() => {});
+    fetchAnalytics().then(setAnalytics).catch(() => {});
   }, []);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target ? e.target.value : e }));
@@ -91,6 +96,32 @@ export function Profile() {
           </div>
           <div className="border-t border-white/[0.06] pt-4 text-xs text-white/40">Email: {user?.email} · Joined {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</div>
         </form>
+      </div>
+
+      <div className="mt-4 rounded-3xl border border-white/[0.08] p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="label-mono">Placement prep record</div>
+          {career ? <span className="text-sm text-white/55">Career readiness <span className="font-display text-white">{career.score}</span> · {career.band}</span> : null}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="Practice sets">{progress?.stats?.quizzes ?? 0}</Stat>
+          <Stat label="Daily challenges">{progress?.stats?.dailyChallenges ?? 0}</Stat>
+          <Stat label="Mock exams" hint={career?.examPassRate != null ? `${career.examPassRate}% passed` : ''}>{career?.examsTaken ?? 0}</Stat>
+          <Stat label="Exam average">{analytics?.averageExamPercent != null ? `${analytics.averageExamPercent}%` : '—'}</Stat>
+          <Stat label="Interviews" hint={analytics?.interviews?.average ? `avg ${analytics.interviews.average}/10` : ''}>{analytics?.interviews?.count ?? progress?.stats?.interviews ?? 0}</Stat>
+          <Stat label="Coding solved" hint={career?.coding ? `of ${career.coding.totalProblems}` : ''}>{career?.coding?.solved ?? progress?.stats?.codingSolved ?? 0}</Stat>
+        </div>
+        {career?.parts ? (
+          <div className="mt-5 grid gap-x-8 gap-y-2 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+            {career.parts.map((p) => <Meter key={p.key} label={p.label} value={p.value ?? 0} max={100} suffix={p.value == null ? ' (no data)' : '%'} color="bg-ember-400" />)}
+          </div>
+        ) : null}
+        {career?.aptitudeByCategory && Object.keys(career.aptitudeByCategory).length ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {Object.entries(career.aptitudeByCategory).map(([k, v]) => <Pill key={k} tone={v.accuracy >= 70 ? 'sage' : 'amber'} className="capitalize">{k.replace('_', ' ')} · {v.accuracy}%</Pill>)}
+          </div>
+        ) : null}
+        <div className="mt-4 text-sm"><Link to="/practice/plan" className="text-ember-300">Open my study plan →</Link></div>
       </div>
     </div>
   );

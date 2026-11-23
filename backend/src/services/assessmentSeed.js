@@ -2,6 +2,8 @@
 // items that don't exist yet (by category key / question key / exam title /
 // template role+category), so admin edits are never overwritten.
 import { QuestionCategory, Question, ExamConfig, InterviewTemplate } from '../models/Assessment.js';
+import { CodingProblem } from '../models/Coding.js';
+import { SEED_PROBLEMS } from '../data/codingSeedData.js';
 import { SEED_CATEGORIES, SEED_QUESTIONS, SEED_EXAMS, SEED_TEMPLATES } from '../data/assessmentSeedData.js';
 
 async function upsertMissing(Model, items, keyOf) {
@@ -19,6 +21,7 @@ export async function ensureAssessmentSeed() {
     questions: await upsertMissing(Question, SEED_QUESTIONS, (q) => ({ key: q.key })),
     exams: await upsertMissing(ExamConfig, SEED_EXAMS, (e) => ({ title: e.title })),
     templates: await upsertMissing(InterviewTemplate, SEED_TEMPLATES, (t) => ({ role: t.role, category: t.category })),
+    codingProblems: await upsertMissing(CodingProblem, SEED_PROBLEMS, (p) => ({ slug: p.slug })),
   };
   return counts;
 }

@@ -54,3 +54,15 @@ export const adminList = (kind, params = {}) => apiFetch(`${A}/${kind}${Object.k
 export const adminCreate = (kind, body) => apiFetch(`${A}/${kind}`, { method: 'POST', body });
 export const adminUpdate = (kind, id, body) => apiFetch(`${A}/${kind}/${id}`, { method: 'PATCH', body });
 export const adminDelete = (kind, id) => apiFetch(`${A}/${kind}/${id}`, { method: 'DELETE' });
+
+// coding round
+export const fetchProblems = () => apiFetch('/api/practice/coding');
+export const fetchProblem = (slug) => apiFetch(`/api/practice/coding/${slug}`).then((r) => r.problem);
+export const runCode = (slug, body) => apiFetch(`/api/practice/coding/${slug}/run`, { method: 'POST', body }).then((r) => r.run);
+export const submitCode = (slug, body) => apiFetch(`/api/practice/coding/${slug}/submit`, { method: 'POST', body }).then((r) => r.submission);
+
+// study plan
+export const fetchPlan = () => apiFetch('/api/practice/plan').then((r) => r.plan);
+export const createPlan = (body) => apiFetch('/api/practice/plan', { method: 'POST', body }).then((r) => r.plan);
+export const setPlanTask = (day, task, done) => apiFetch(`/api/practice/plan/days/${day}/tasks/${task}`, { method: 'PATCH', body: { done } }).then((r) => r.plan);
+export const deletePlan = () => apiFetch('/api/practice/plan', { method: 'DELETE' });
