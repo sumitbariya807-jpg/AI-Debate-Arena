@@ -52,22 +52,22 @@ export function Register() {
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.05 }}>
             <GlassCard className="p-6 md:p-8">
               <form onSubmit={onSubmit} className="space-y-5">
-                <div>
-                  <div className="text-sm font-semibold">Full Name</div>
-                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Alex Johnson" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold">Username</div>
-                  <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. neon_fox" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold">Email</div>
-                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@domain.com" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold">Password</div>
-                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
-                </div>
+                <label className="block">
+                  <span className="text-sm font-semibold">Full Name</span>
+                  <Input autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Alex Johnson" />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold">Username</span>
+                  <Input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. neon_fox" />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold">Email</span>
+                  <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@domain.com" />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold">Password</span>
+                  <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+                </label>
 
                 {error ? <div className="text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}
 

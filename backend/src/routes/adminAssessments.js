@@ -10,6 +10,7 @@ import { validateObjectIdParam } from '../middleware/validateObjectId.js';
 import { QuestionCategory, Question, ExamConfig, ExamAttempt, InterviewTemplate, DIFFICULTIES, INTERVIEW_CATEGORIES } from '../models/Assessment.js';
 import { Interview, QuizAttempt } from '../models/Practice.js';
 import { CodingProblem, CodeSubmission } from '../models/Coding.js';
+import { csvToObjects } from '../utils/csv.js';
 
 export const adminAssessmentsRouter = Router();
 adminAssessmentsRouter.use(authMiddleware, requireAdmin);
@@ -99,6 +100,69 @@ adminAssessmentsRouter.post('/questions', asyncHandler(async (req, res) => {
   if (!(await checkCategory(res, parsed.data.category))) return;
   res.status(201).json({ question: await Question.create({ ...parsed.data, createdBy: req.user.sub }) });
 }));
+// Bulk import. Columns (header row, any order):
+//   category, topic, difficulty, text, option_a … option_f, answer, explanation, passage
+// answer is a letter (A–F) or a 1-based number. dryRun=true validates only.
+// Rows whose text already exists in the same category are skipped.
+const IMPORT_MAX_ROWS = 500;
+adminAssessmentsRouter.post('/questions/import', asyncHandler(async (req, res) => {
+  const parsed = z.object({ csv: z.string().min(1).max(2_000_000), dryRun: z.boolean().optional().default(false) }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send { csv: "<file contents>" }' });
+  const { headers, rows } = csvToObjects(parsed.data.csv);
+  const missing = ['category', 'topic', 'difficulty', 'text', 'answer'].filter((h) => !headers.includes(h));
+  const optionCols = ['a', 'b', 'c', 'd', 'e', 'f'].map((l) => `option_${l}`).filter((h) => headers.includes(h));
+  if (missing.length || optionCols.length < 2) {
+    return res.status(400).json({ error: `CSV header must include ${[...missing, ...(optionCols.length < 2 ? ['option_a', 'option_b'] : [])].join(', ')}` });
+  }
+  if (rows.length > IMPORT_MAX_ROWS) return res.status(400).json({ error: `At most ${IMPORT_MAX_ROWS} rows per import` });
+
+  const categories = new Set((await QuestionCategory.find({}).select('key').lean()).map((c) => c.key));
+  const errors = [];
+  const valid = [];
+  const seen = new Set();
+  rows.forEach((r, i) => {
+    const line = i + 2; // +1 header, +1 to make it 1-based
+    const options = optionCols.map((c) => r[c]).filter(Boolean);
+    const a = String(r.answer || '').trim().toUpperCase();
+    const answer = /^[A-F]$/.test(a) ? a.charCodeAt(0) - 65 : /^\d+$/.test(a) ? Number(a) - 1 : NaN;
+    const q = questionSchema.safeParse({
+      category: (r.category || '').toLowerCase(),
+      topic: r.topic,
+      difficulty: (r.difficulty || '').toLowerCase(),
+      text: r.text,
+      passage: r.passage || '',
+      options,
+      answer,
+      explanation: r.explanation || '',
+    });
+    if (!q.success) {
+      const f = q.error.flatten();
+      const [field, msgs] = Object.entries(f.fieldErrors).find(([, v]) => v?.length) || ['row', f.formErrors];
+      return errors.push({ line, error: `${field}: ${msgs?.[0] || 'invalid'}` });
+    }
+    if (!categories.has(q.data.category)) return errors.push({ line, error: `category: unknown "${q.data.category}" (create it first)` });
+    const dupKey = `${q.data.category}|${q.data.text.toLowerCase()}`;
+    if (seen.has(dupKey)) return errors.push({ line, error: 'duplicate of an earlier row' });
+    seen.add(dupKey);
+    valid.push({ line, data: q.data });
+  });
+
+  // Skip questions that already exist (same category and text)
+  const existing = valid.length
+    ? await Question.find({ $or: valid.map((v) => ({ category: v.data.category, text: v.data.text })) }).select('category text').lean()
+    : [];
+  const have = new Set(existing.map((e) => `${e.category}|${e.text.toLowerCase()}`));
+  const toCreate = valid.filter((v) => !have.has(`${v.data.category}|${v.data.text.toLowerCase()}`));
+  const skipped = valid.length - toCreate.length;
+
+  let created = 0;
+  if (!parsed.data.dryRun && toCreate.length) {
+    const docs = await Question.insertMany(toCreate.map((v) => ({ ...v.data, active: true, createdBy: req.user.sub })), { ordered: false });
+    created = docs.length;
+  }
+  res.status(parsed.data.dryRun ? 200 : 201).json({ dryRun: parsed.data.dryRun, rows: rows.length, valid: toCreate.length, created, skipped, errors });
+}));
+
 adminAssessmentsRouter.patch('/questions/:id', asyncHandler(async (req, res) => {
   const existing = await Question.findById(req.params.id).lean();
   if (!existing) return res.status(404).json({ error: 'Question not found' });

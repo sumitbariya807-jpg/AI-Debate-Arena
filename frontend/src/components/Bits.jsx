@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 
 const AVATAR = {
   amber: 'bg-ember-400 text-ink',
-  ember: 'bg-ember-600 text-stone-100',
+  ember: 'bg-ember-700 text-stone-100',
   sage: 'bg-sage-400 text-ink',
   stone: 'bg-stone-200 text-ink',
   peach: 'bg-ember-300 text-ink',

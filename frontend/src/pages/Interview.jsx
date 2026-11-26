@@ -28,7 +28,11 @@ export function Interview() {
     fetchCatalog().then((c) => setRoles(c.roles || [])).catch(() => {});
     interviewHistory().then(setHistory).catch(() => {});
   }, []);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [iv?.index]);
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and
+  // React would try to call any returned value as the effect's cleanup.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [iv?.index]);
 
   async function begin() {
     setBusy(true);

@@ -27,7 +27,7 @@ export function TaskRow({ task, onToggle, busy }) {
         checked={task.done}
         disabled={busy}
         onChange={(e) => onToggle(e.target.checked)}
-        aria-label={`Mark "${task.label}" as ${task.done ? 'not done' : 'done'}`}
+        aria-label={task.label}
         className="h-4 w-4 shrink-0 accent-[#8FB39A]"
       />
       <span aria-hidden className="text-base">{k.icon}</span>

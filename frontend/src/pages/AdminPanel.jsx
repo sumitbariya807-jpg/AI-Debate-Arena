@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { fetchAdminTopics, fetchAdminStats } from '../api/admin';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { AdminUsers } from '../components/AdminUsers.jsx';
+import { ClientErrors } from '../components/ClientErrors.jsx';
 import { createTopic, deleteTopic, updateTopic } from '../api/topics';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
@@ -427,6 +428,7 @@ export function AdminPanel() {
           </GlassCard>
 
           <AdminUsers currentUserId={user?._id} onMessage={setMsg} onRolesChanged={refresh} />
+          <ClientErrors />
         </div>
       </div>
     </div>

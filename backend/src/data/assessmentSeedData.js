@@ -2,6 +2,7 @@
 // services/assessmentSeed.js; after that, admins manage it in the app.
 import { APTITUDE_QUESTIONS } from './aptitudeQuestions.js';
 import { INTERVIEW_QUESTIONS, INTERVIEW_ROLES } from './interviewQuestions.js';
+import { MORE_QUESTIONS } from './assessmentSeedMore.js';
 
 export const SEED_CATEGORIES = [
   { key: 'quantitative', name: 'Quantitative aptitude', description: 'Percentages, ratios, speed, work, interest and number series.' },
@@ -66,6 +67,7 @@ export const SEED_QUESTIONS = [
     explanation: q.explain,
   })),
   ...NEW_QUESTIONS,
+  ...MORE_QUESTIONS,
 ];
 
 export const SEED_EXAMS = [

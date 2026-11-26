@@ -55,14 +55,14 @@ export function Login() {
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.05 }}>
             <GlassCard className="p-6 md:p-8">
               <form onSubmit={onSubmit} className="space-y-5">
-                <div>
-                  <div className="text-sm font-semibold">Email or Username</div>
-                  <Input value={emailOrUsername} onChange={(e) => setEmailOrUsername(e.target.value)} placeholder="e.g. alex@domain.com" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold">Password</div>
-                  <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-                </div>
+                <label className="block">
+                  <span className="text-sm font-semibold">Email or Username</span>
+                  <Input autoComplete="username" value={emailOrUsername} onChange={(e) => setEmailOrUsername(e.target.value)} placeholder="e.g. alex@domain.com" />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold">Password</span>
+                  <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+                </label>
 
                 {error ? <div className="text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}
 

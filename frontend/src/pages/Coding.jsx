@@ -139,7 +139,7 @@ export function CodingProblem() {
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
       <Link to="/practice/coding" className="text-sm text-white/55 hover:text-white">← All problems</Link>
       <div className="mt-4 grid gap-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone={diffTone[p.difficulty]} className="capitalize">{p.difficulty}</Pill>
@@ -175,7 +175,7 @@ export function CodingProblem() {
           ) : null}
         </div>
 
-        <div className="space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Language">
               {p.languages.map(({ key, label }) => (

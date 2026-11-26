@@ -1,3 +1,5 @@
+import { MORE_PROBLEMS } from './codingSeedMore.js';
+
 // Starter coding problems. Every problem reads stdin and writes stdout, so
 // any supported language works with the same tests.
 
@@ -163,4 +165,5 @@ export const SEED_PROBLEMS = [
     ],
     xp: 40,
   },
+  ...MORE_PROBLEMS,
 ];

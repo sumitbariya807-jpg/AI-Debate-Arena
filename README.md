@@ -125,10 +125,32 @@ npm --prefix backend test
 ```
 
 - Most suites run without a database, using in-memory stand-ins and real HTTP/WebSocket requests: error handling, auth, the debate engine and timer, judging, the Gemini client and prompts.
-- Two suites need MongoDB (topics + seed script, admin + roles + `make-admin`). They are skipped unless `MONGODB_TEST_URI` is set. Each uses its own temporary database and drops it afterwards:
+- Suites that need MongoDB (topics, admin, assessments, coding, study plans, CSV import, error reports, leaderboards, rooms) are skipped unless `MONGODB_TEST_URI` is set. Each uses its own temporary database and drops it afterwards:
 
 ```bash
 MONGODB_TEST_URI=mongodb://127.0.0.1:27017 npm --prefix backend test
+```
+
+- `seed-content.test.js` checks the built-in content: every question has a valid answer and distinct options, and every coding test's expected output matches a reference solution.
+
+### Browser end-to-end tests (Playwright)
+
+`e2e/` drives the real app in Chromium against the running Docker stack: register / login / logout, the daily challenge, a mock exam (answer, mark for review, reload keeps answers, submit), the study plan, the coding round (editor, run, submit, C++ compile error), a full mock interview, and admin question CRUD and CSV import. It also runs an **axe-core accessibility scan** (fails on serious or critical WCAG 2 A/AA issues) and **phone-width checks** (Pixel 7: no sideways scrolling, mobile menu works).
+
+```bash
+docker compose up -d --wait
+cd e2e && npm install && npx playwright install chromium
+npm test            # or: npm run test:headed / npm run report
+```
+
+To use an installed browser instead of downloading one, skip `playwright install` and run `PW_CHANNEL=chrome npm test` (or `msedge`).
+
+The tests use two reusable accounts (`e2e_student_…`, `e2e_admin_…`; created on the first run, credentials kept in the git-ignored `e2e/.auth/`; the admin one is promoted directly in MongoDB). After every run their data, XP and badges are wiped and any one-off accounts are deleted, so leaderboards stay clean. Reusing them keeps runs under the sign-up rate limit.
+
+### Code runner self-test
+
+```bash
+docker compose exec runner node test/selftest.js
 ```
 
 ## CI (Jenkins)
@@ -190,6 +212,13 @@ The backend authenticates to the runner with `RUNNER_TOKEN` (set in the root `.e
 - Passwords: PBKDF2-SHA256 (120k iterations) hashed off the main thread. Checks are constant-time, and logins for unknown accounts take as long as wrong passwords, so timing doesn't reveal which accounts exist.
 - CORS is limited to `CORS_ORIGIN`; WebSocket upgrades from other origins are refused.
 - Secrets stay out of git (`.gitignore`) and out of Docker images (`.dockerignore`). Scripts and logs never print the database URI.
+
+## Operations
+
+- **Backups**: `sh scripts/backup.sh` (or `powershell -File scripts\backup.ps1` on Windows) writes a gzipped `mongodump` archive to `backups/` and keeps the newest 14. Schedule it with cron or Task Scheduler. `sh scripts/restore.sh backups/<file>` restores one (it asks for confirmation and replaces the database). Copy backups off the machine for real safety.
+- **Browser error reporting**: uncaught errors and React render errors in users' browsers are sent to `/api/telemetry/errors` (rate-limited, size-capped, stored in a 5 MB capped collection) and listed under **Browser errors** in the Admin panel. Each page has an error boundary, so one broken page shows a friendly message instead of a blank app; after a redeploy it offers a reload if an old page chunk is missing.
+- **Code-split frontend**: every page except the landing and auth pages is its own chunk, and React, charts, animation and the code editor are separate long-lived vendor chunks. The first page load is about half the JavaScript it was.
+- **Docker Desktop on Windows** sometimes fails to start after a reboot because of stale socket files. `powershell -File scripts\start-docker-desktop.ps1` sets those aside (renames, doesn't delete), starts Docker Desktop and waits until it's ready.
 
 ## Known limitations
 

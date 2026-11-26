@@ -5,6 +5,9 @@ import App from './App.jsx';
 import { AuthProvider } from './auth/AuthContext.jsx';
 
 import './styles.css';
+import { installGlobalErrorReporting } from './lib/errorReporting';
+
+installGlobalErrorReporting();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

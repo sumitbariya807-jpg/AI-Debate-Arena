@@ -188,13 +188,20 @@ export function Aptitude() {
                 <ul className="mt-3 space-y-2">
                   {analytics.recommendations.map((r, i) => (
                     <li key={i}>
-                      <button
-                        className="w-full rounded-2xl bg-white/[0.03] p-3 text-left text-sm text-white/75 hover:bg-white/[0.06]"
-                        onClick={() => (r.type === 'topic' ? begin({ mode: 'topic', category: r.category, topic: r.topic, count: 10 }) : r.type === 'category' ? begin({ mode: 'random', category: r.category, count: 10 }) : null)}
-                      >
-                        {r.text}
-                        {r.type === 'exam' ? <Link to="/practice/exams" className="ml-1 text-ember-300">Open exams →</Link> : <span className="ml-1 text-ember-300">Start →</span>}
-                      </button>
+                      {r.type === 'exam' ? (
+                        <Link to="/practice/exams" className="block w-full rounded-2xl bg-white/[0.03] p-3 text-left text-sm text-white/75 hover:bg-white/[0.06] focus-ring">
+                          {r.text}
+                          <span className="ml-1 text-ember-300">Open exams →</span>
+                        </Link>
+                      ) : (
+                        <button
+                          className="w-full rounded-2xl bg-white/[0.03] p-3 text-left text-sm text-white/75 hover:bg-white/[0.06] focus-ring"
+                          onClick={() => (r.type === 'topic' ? begin({ mode: 'topic', category: r.category, topic: r.topic, count: 10 }) : begin({ mode: 'random', category: r.category, count: 10 }))}
+                        >
+                          {r.text}
+                          <span className="ml-1 text-ember-300">Start →</span>
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

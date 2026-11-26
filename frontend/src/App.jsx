@@ -1,31 +1,38 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin, RequireAuth } from './auth/guards.jsx';
 
 import { Shell } from './components/Shell.jsx';
-
+// The landing and auth pages are in the main bundle so the first visit is fast;
+// every other page is its own chunk, loaded when it's opened.
 import { Landing } from './pages/Landing.jsx';
 import { Login } from './pages/Login.jsx';
 import { Register } from './pages/Register.jsx';
-import { TopicSelect } from './pages/TopicSelect.jsx';
-import { DebateArena } from './pages/DebateArena.jsx';
-import { JudgeResults } from './pages/JudgeResults.jsx';
-import { Dashboard } from './pages/Dashboard.jsx';
-import { Leaderboard } from './pages/Leaderboard.jsx';
-import { Profile } from './pages/Profile.jsx';
-import { AdminPanel } from './pages/AdminPanel.jsx';
-import { JoinRoom } from './pages/JoinRoom.jsx';
-import { RoomPage } from './pages/RoomPage.jsx';
-import { Practice } from './pages/Practice.jsx';
-import { Aptitude } from './pages/Aptitude.jsx';
-import { Interview } from './pages/Interview.jsx';
-import { ExhibitionStart, ExhibitionView } from './pages/Exhibition.jsx';
-import { FactCheck } from './pages/FactCheck.jsx';
-import { Live } from './pages/Live.jsx';
-import { ExamList, ExamAttempt } from './pages/Exams.jsx';
-import { CodingList, CodingProblem } from './pages/Coding.jsx';
-import { StudyPlan } from './pages/StudyPlan.jsx';
-import { AdminAssessments } from './pages/AdminAssessments.jsx';
+
+const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+
+const TopicSelect = page(() => import('./pages/TopicSelect.jsx'), 'TopicSelect');
+const DebateArena = page(() => import('./pages/DebateArena.jsx'), 'DebateArena');
+const JudgeResults = page(() => import('./pages/JudgeResults.jsx'), 'JudgeResults');
+const Dashboard = page(() => import('./pages/Dashboard.jsx'), 'Dashboard');
+const Leaderboard = page(() => import('./pages/Leaderboard.jsx'), 'Leaderboard');
+const Profile = page(() => import('./pages/Profile.jsx'), 'Profile');
+const AdminPanel = page(() => import('./pages/AdminPanel.jsx'), 'AdminPanel');
+const JoinRoom = page(() => import('./pages/JoinRoom.jsx'), 'JoinRoom');
+const RoomPage = page(() => import('./pages/RoomPage.jsx'), 'RoomPage');
+const Practice = page(() => import('./pages/Practice.jsx'), 'Practice');
+const Aptitude = page(() => import('./pages/Aptitude.jsx'), 'Aptitude');
+const Interview = page(() => import('./pages/Interview.jsx'), 'Interview');
+const ExhibitionStart = page(() => import('./pages/Exhibition.jsx'), 'ExhibitionStart');
+const ExhibitionView = page(() => import('./pages/Exhibition.jsx'), 'ExhibitionView');
+const FactCheck = page(() => import('./pages/FactCheck.jsx'), 'FactCheck');
+const Live = page(() => import('./pages/Live.jsx'), 'Live');
+const ExamList = page(() => import('./pages/Exams.jsx'), 'ExamList');
+const ExamAttempt = page(() => import('./pages/Exams.jsx'), 'ExamAttempt');
+const CodingList = page(() => import('./pages/Coding.jsx'), 'CodingList');
+const CodingProblem = page(() => import('./pages/Coding.jsx'), 'CodingProblem');
+const StudyPlan = page(() => import('./pages/StudyPlan.jsx'), 'StudyPlan');
+const AdminAssessments = page(() => import('./pages/AdminAssessments.jsx'), 'AdminAssessments');
 
 export default function App() {
   return (
@@ -37,7 +44,7 @@ export default function App() {
         <Route path="topics" element={<TopicSelect />} />
         <Route path="leaderboard" element={<Leaderboard />} />
 
-        <Route element={<RequireAuth />}> 
+        <Route element={<RequireAuth />}>
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="profile" element={<Profile />} />
           <Route path="debate/:id" element={<DebateArena />} />
@@ -48,17 +55,17 @@ export default function App() {
           <Route path="practice/aptitude" element={<Aptitude />} />
           <Route path="practice/interview" element={<Interview />} />
           <Route path="practice/exams" element={<ExamList />} />
+          <Route path="practice/exams/attempt/:id" element={<ExamAttempt />} />
           <Route path="practice/coding" element={<CodingList />} />
           <Route path="practice/coding/:slug" element={<CodingProblem />} />
           <Route path="practice/plan" element={<StudyPlan />} />
-          <Route path="practice/exams/attempt/:id" element={<ExamAttempt />} />
           <Route path="practice/exhibition" element={<ExhibitionStart />} />
           <Route path="practice/exhibition/:id" element={<ExhibitionView />} />
           <Route path="practice/fact-check" element={<FactCheck />} />
           <Route path="live" element={<Live />} />
         </Route>
 
-        <Route element={<RequireAdmin />}> 
+        <Route element={<RequireAdmin />}>
           <Route path="admin" element={<AdminPanel />} />
           <Route path="admin/assessments" element={<AdminAssessments />} />
         </Route>
@@ -68,5 +75,3 @@ export default function App() {
     </Routes>
   );
 }
-
-

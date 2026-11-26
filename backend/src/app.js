@@ -15,6 +15,7 @@ import { roomsRouter } from './routes/rooms.js';
 import { practiceRouter } from './routes/practice.js';
 import { meRouter } from './routes/me.js';
 import { adminAssessmentsRouter } from './routes/adminAssessments.js';
+import { telemetryRouter } from './routes/telemetry.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/rooms', roomsRouter);
   app.use('/api/practice', practiceRouter);
   app.use('/api/me', meRouter);
+  app.use('/api/telemetry', telemetryRouter);
 
   app.use('/api', notFoundHandler);
   app.use(errorHandler);

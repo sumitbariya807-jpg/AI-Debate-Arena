@@ -8,6 +8,7 @@ import { TextArea } from '../components/TextArea.jsx';
 import { Pill, EmptyState } from '../components/Bits.jsx';
 import { Spinner } from '../components/Spinner.jsx';
 import { AdminCodingTab } from '../components/AdminCodingTab.jsx';
+import { ImportQuestions } from '../components/ImportQuestions.jsx';
 
 const TABS = [
   ['questions', 'Question bank'],
@@ -98,6 +99,7 @@ function QuestionsTab({ categories, flash }) {
   const [filters, setFilters] = useState({ q: '', category: '', difficulty: '', page: 1 });
   const [data, setData] = useState(null);
   const [editing, setEditing] = useState(null); // null | 'new' | question
+  const [importing, setImporting] = useState(false);
   const load = useCallback(() => adminList('questions', { ...filters, limit: 15 }).then(setData).catch((e) => flash(errText(e), false)), [filters, flash]);
   useEffect(() => {
     load();
@@ -129,8 +131,10 @@ function QuestionsTab({ categories, flash }) {
           <option value="">Any difficulty</option>
           {['easy', 'medium', 'hard'].map((d) => <option key={d}>{d}</option>)}
         </select>
+        <Button variant="ghost" onClick={() => setImporting((v) => !v)}>Import CSV</Button>
         <Button onClick={() => setEditing('new')}>+ New question</Button>
       </div>
+      {importing ? <ImportQuestions onClose={() => setImporting(false)} onDone={(m) => { flash(m); load(); }} /> : null}
       {editing ? <QuestionForm key={editing === 'new' ? 'new' : editing._id} initial={editing === 'new' ? null : editing} categories={categories} onSave={save} onCancel={() => setEditing(null)} /> : null}
       {!data ? <Spinner /> : data.questions.length ? (
         <div className="divide-y divide-white/[0.06] rounded-3xl border border-white/[0.08]">
