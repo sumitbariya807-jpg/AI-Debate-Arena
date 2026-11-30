@@ -165,9 +165,11 @@ The tests use two reusable accounts (`e2e_student_…`, `e2e_admin_…`; created
 docker compose exec runner node test/selftest.js
 ```
 
-## CI (Jenkins)
+## CI/CD (GitHub Actions and Jenkins)
 
-`Jenkinsfile` stages: install (backend and frontend in parallel) → backend tests against a throwaway MongoDB container → frontend build → Docker image builds → smoke test (`docker compose up --wait`, check `/health` and the frontend) → code-runner sandbox self-test → **Playwright end-to-end tests** (JUnit results and the HTML report are archived). The agent needs Node 20+, Docker with Compose, `curl` and `openssl`; `npx playwright install --with-deps chromium` installs the browser.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: backend tests against MongoDB, the frontend build, then the full Docker stack with the sandbox self-test and all Playwright browser tests. When it passes on `main`, `.github/workflows/deploy.yml` deploys to your server (see [docs/DEPLOY.md](docs/DEPLOY.md)).
+
+The same steps also exist for Jenkins. `Jenkinsfile` stages: install (backend and frontend in parallel) → backend tests against a throwaway MongoDB container → frontend build → Docker image builds → smoke test (`docker compose up --wait`, check `/health` and the frontend) → code-runner sandbox self-test → **Playwright end-to-end tests** (JUnit results and the HTML report are archived). The agent needs Node 20+, Docker with Compose, `curl` and `openssl`; `npx playwright install --with-deps chromium` installs the browser.
 
 ## Architecture
 
@@ -244,6 +246,8 @@ The backend authenticates to the runner with `RUNNER_TOKEN` (set in the root `.e
 - Résumé text pasted into a mock interview is deleted when the interview finishes.
 
 ## Deploying to production
+
+**Step-by-step guide with automatic deploys from GitHub: [docs/DEPLOY.md](docs/DEPLOY.md)** (server, free domain options, one setup script, GitHub secrets).
 
 ```bash
 # on a Linux server with Docker, after pointing your domain's DNS at it

@@ -1,0 +1,111 @@
+# Runs on every push and pull request. When it passes on main, deploy.yml
+# ships the new version to the server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Unit + database tests
+        run: npm test
+        working-directory: backend
+        env:
+          MONGODB_TEST_URI: mongodb://127.0.0.1:27017
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  stack:
+    name: Full stack + browser tests
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Throwaway secrets for this run only
+      COMPOSE_PROJECT_NAME: ada-ci
+      REGISTER_LIMIT_PER_HOUR: "200"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the Docker stack
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "RUNNER_TOKEN=$(openssl rand -hex 24)"
+          } > .env
+          docker compose up -d --build --wait
+          curl -fsS http://localhost:3001/health
+          curl -fsS -o /dev/null http://localhost:5173/
+      - name: Code-runner sandbox self-test
+        run: docker compose exec -T runner node test/selftest.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Playwright browser tests
+        working-directory: e2e
+        env:
+          CI: "1"
+          E2E_COMPOSE: docker compose -p ada-ci
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+      - name: Backend logs on failure
+        if: failure()
+        run: docker compose logs --tail 200 backend runner
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

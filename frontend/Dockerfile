@@ -6,8 +6,11 @@ WORKDIR /app
 # (setting them at container runtime has no effect).
 ARG VITE_API_BASE_URL=http://localhost:3001
 ARG VITE_WS_BASE_URL=ws://localhost:3001
+# Shown on the Privacy/Terms pages (optional)
+ARG VITE_CONTACT_EMAIL=
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
-    VITE_WS_BASE_URL=$VITE_WS_BASE_URL
+    VITE_WS_BASE_URL=$VITE_WS_BASE_URL \
+    VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL
 
 COPY package*.json ./
 RUN npm ci
