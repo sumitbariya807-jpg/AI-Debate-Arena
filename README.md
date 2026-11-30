@@ -2,12 +2,12 @@
 
 An AI-powered placement-preparation platform: aptitude practice, timed and proctored mock exams, a coding round in five languages, AI mock interviews and a personal study plan — plus live debates against an AI or real people to sharpen communication. Scores, timers and answers are decided on the server, and every AI feature has a labelled fallback.
 
-> Status: all planned phases are implemented and tested: debates against AI and people (room codes, quick match, invitations, spectating), AI vs AI exhibitions, aptitude practice, mock interviews, career readiness, XP/levels/streaks/badges, Elo leagues, Debate DNA, a live communication coach, fact-checking and voice input. See [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) for the full write-up.
+> Status: feature-complete and tested — 173 backend tests, 54 Playwright browser tests (including accessibility and phone-width checks) and a code-sandbox self-test, all run in Jenkins. Placement prep (aptitude, proctored mock exams, coding round, AI interviews, study plans, career readiness), debates against AI and people, accounts with password reset, email confirmation, data export and deletion, and a production setup with HTTPS. See [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) for the full write-up.
 
 ## Features
 
-- **Accounts**: register / login with JWT; passwords hashed with PBKDF2-SHA256.
-- **Topics**: categories (including custom ones) with optional descriptions; starter set via a seed script.
+- **Accounts**: sign-up with Terms/Privacy acceptance, httpOnly-cookie sessions, forgot/reset password, email confirmation, change password, sign out everywhere, download my data and delete my account.
+- **Topics**: categories (including custom ones) with optional descriptions; 15 starter motions are added automatically on first start.
 - **Debate setup**: choose your side (For / Against / Random), 1–5 rounds and 1–5 minutes per round.
 - **Debate arena**: turn-based rounds over an authenticated WebSocket. The server owns the debate: it numbers rounds, enforces the round limit and per-round timer, and saves every round, so a reload never loses the transcript.
 - **AI opponent** (Gemini): argues the opposite side with the full debate so far as context. If Gemini is unavailable or no key is set, a built-in practice opponent replies instead, and the UI labels those replies.
