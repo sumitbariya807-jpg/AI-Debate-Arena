@@ -1,0 +1,15 @@
+# Normalise line endings in the repo; keep LF for files that run inside
+# Linux containers or shells, even when cloned on Windows.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+**/Dockerfile text eol=lf
+Caddyfile text eol=lf
+*.template text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Jenkinsfile text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
