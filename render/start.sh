@@ -46,10 +46,16 @@ NGINX_PID=$!
 echo "all-in-one: nginx on :${PORT}, backend :3001, runner :4000, public URL ${PUBLIC_URL}"
 trap 'kill $RUNNER_PID $BACKEND_PID $NGINX_PID 2>/dev/null; exit 0' TERM INT
 
-# Exit (so the platform restarts us) as soon as any process stops
-while kill -0 $RUNNER_PID 2>/dev/null && kill -0 $BACKEND_PID 2>/dev/null && kill -0 $NGINX_PID 2>/dev/null; do
+# Exit (so the platform restarts us) as soon as any process stops, saying which
+while :; do
+  for pair in "runner:$RUNNER_PID" "backend:$BACKEND_PID" "nginx:$NGINX_PID"; do
+    name=${pair%%:*}; pid=${pair##*:}
+    if ! kill -0 "$pid" 2>/dev/null; then
+      wait "$pid" 2>/dev/null; code=$?
+      echo "[all-in-one] $name exited with code $code; stopping container" >&2
+      kill $RUNNER_PID $BACKEND_PID $NGINX_PID 2>/dev/null || true
+      exit 1
+    fi
+  done
   sleep 5
 done
-echo "a process exited; stopping container" >&2
-kill $RUNNER_PID $BACKEND_PID $NGINX_PID 2>/dev/null || true
-exit 1

@@ -37,8 +37,13 @@ async function start() {
     }
   }
 
-  await mongoose.connect(mongoUri);
-  console.log('Connected to MongoDB');
+  // Listen first so the host sees the process is alive and /health can say
+  // "database not connected" (503) instead of the container crash-looping.
+  server.listen(PORT, () => {
+    console.log(`Backend listening on port ${PORT}`);
+  });
+
+  await connectWithRetry(mongoUri);
   const seeded = await ensureAssessmentSeed();
   if (Object.values(seeded).some(Boolean)) console.log('Assessment content added:', seeded);
   startExamSweeper();
@@ -49,13 +54,39 @@ async function start() {
       console[r.ok ? 'log' : 'error'](`[ai] start-up check: ${r.ok ? 'OK' : 'FAILED'} — ${r.message}`);
     });
   }
+}
 
-  server.listen(PORT, () => {
-    console.log(`Backend listening on port ${PORT}`);
-  });
+const redact = (text) => {
+  let out = String(text || '');
+  if (process.env.MONGODB_URI) out = out.split(process.env.MONGODB_URI).join('<uri>');
+  return out.replace(/(mongodb(\+srv)?:\/\/)[^@\s]*@/g, '$1<credentials>@');
+};
+
+function hintFor(err) {
+  const m = String(err?.message || '');
+  if (/querySrv|ENOTFOUND|EAI_AGAIN/i.test(m)) return 'The database host name could not be resolved: check the cluster address in MONGODB_URI.';
+  if (/auth|Authentication failed|bad auth/i.test(m)) return 'Wrong database username or password in MONGODB_URI (special characters in the password must be URL-encoded).';
+  if (/whitelist|IP|Server selection timed out|ETIMEDOUT|ECONNREFUSED/i.test(m)) return 'Could not reach the database: in MongoDB Atlas → Network Access, allow 0.0.0.0/0 (or this server\'s IP).';
+  return 'Check MONGODB_URI.';
+}
+
+/** Keeps trying to connect (every 10 s) and explains each failure. */
+async function connectWithRetry(uri) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });
+      console.log('Connected to MongoDB');
+      return;
+    } catch (err) {
+      console.error(`[db] connection attempt ${attempt} failed: ${err?.name || 'Error'} - ${redact(err?.message)}`);
+      console.error(`[db] hint: ${hintFor(err)}`);
+      await mongoose.disconnect().catch(() => {});
+      await new Promise((r) => setTimeout(r, 10_000));
+    }
+  }
 }
 
 start().catch((err) => {
-  console.error('Fatal startup error:', err?.name || 'error', '-', String(err?.message || err).replace(process.env.MONGODB_URI || '\u0000', '<uri>'));
+  console.error('Fatal startup error:', err?.name || 'error', '-', redact(err?.message || err));
   process.exit(1);
 });

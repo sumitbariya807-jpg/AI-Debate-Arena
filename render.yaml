@@ -21,6 +21,9 @@ services:
       - key: JWT_SECRET
         generateValue: true
       # Fixed settings for this hosting
+      # Use the host's resolver for mongodb+srv:// addresses
+      - key: DNS_SERVERS
+        value: system
       - key: COOKIE_SECURE
         value: "1"
       - key: TRUST_PROXY
