@@ -6,7 +6,7 @@
 // open-file / address-space ulimits, capped output, and the whole process
 // group is killed afterwards so nothing the program spawned survives.
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, chown } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -30,6 +30,8 @@ const MAX_INPUT = 100_000;
 const COMPILE_MS = Number(process.env.RUNNER_COMPILE_MS || 20_000);
 
 const shQuote = (a) => "'" + String(a).split("'").join("'\\''") + "'";
+const RUN_AS = process.env.RUNNER_RUN_AS || '';
+const RUN_AS_UID = Number(process.env.RUNNER_RUN_AS_UID) || 0;
 const useUlimit = () => process.platform !== 'win32' && process.env.RUNNER_ULIMIT !== '0';
 
 function killGroup(child) {
@@ -47,8 +49,11 @@ function runProcess(cmd, args, { cwd, input = '', timeMs, memKb, cpuSec, maxOutp
   return new Promise((resolve) => {
     const started = process.hrtime.bigint();
     const limits = [`ulimit -t ${cpuSec}`, 'ulimit -f 4096', 'ulimit -n 64', ...(memKb ? [`ulimit -v ${memKb}`, 'ulimit -u 96'] : [])].join('; ');
+    // RUNNER_RUN_AS (all-in-one image): run user code as a separate,
+    // unprivileged user, so it can't signal or inspect the runner itself
+    const shArgs = ['-c', `${limits} 2>/dev/null; exec ${[cmd, ...args].map(shQuote).join(' ')}`];
     const child = useUlimit()
-      ? spawn('/bin/sh', ['-c', `${limits} 2>/dev/null; exec ${[cmd, ...args].map(shQuote).join(' ')}`], {
+      ? spawn(RUN_AS ? process.env.RUNNER_SU_EXEC || '/sbin/su-exec' : '/bin/sh', RUN_AS ? [RUN_AS, '/bin/sh', ...shArgs] : shArgs, {
           cwd,
           env: { PATH: '/usr/lib/jvm/default-jvm/bin:/usr/local/bin:/usr/bin:/bin', HOME: cwd, LANG: 'C.UTF-8' },
           stdio: 'pipe',
@@ -132,6 +137,11 @@ export async function execute({ language, code, tests, timeLimitMs = 2000 }) {
   const dir = await mkdtemp(path.join(process.env.RUNNER_TMP || tmpdir(), 'run-'));
   try {
     await writeFile(path.join(dir, lang.file), code, 'utf8');
+    if (RUN_AS_UID) {
+      // The sandbox user owns only this run's directory
+      await chown(dir, RUN_AS_UID, RUN_AS_UID);
+      await chown(path.join(dir, lang.file), RUN_AS_UID, RUN_AS_UID);
+    }
     let compile = null;
     if (lang.compile) {
       const [cmd, args] = lang.compile;

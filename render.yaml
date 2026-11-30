@@ -1,0 +1,38 @@
+# Render Blueprint: the whole app as ONE free web service (render/Dockerfile).
+# MongoDB comes from MongoDB Atlas (free M0 cluster). See docs/DEPLOY_RENDER.md.
+# Render → New → Blueprint → pick this repository. Every push to main
+# redeploys automatically.
+services:
+  - type: web
+    name: ai-debate-arena
+    runtime: docker
+    plan: free
+    dockerfilePath: ./render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Asked for when you create the Blueprint
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Generated once by Render and kept secret
+      - key: JWT_SECRET
+        generateValue: true
+      # Fixed settings for this hosting
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "2"
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: AI_DAILY_LIMIT
+        value: "150"
+      # Free instances sleep when idle; the first code run may wait for wake-up
+      - key: RUNNER_TIMEOUT_MS
+        value: "90000"
+      - key: RUNNER_CONCURRENCY
+        value: "1"
+      - key: GEMINI_TIMEOUT_MS
+        value: "30000"

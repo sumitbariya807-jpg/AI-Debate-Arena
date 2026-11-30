@@ -249,6 +249,8 @@ The backend authenticates to the runner with `RUNNER_TOKEN` (set in the root `.e
 
 **Step-by-step guide with automatic deploys from GitHub: [docs/DEPLOY.md](docs/DEPLOY.md)** (server, free domain options, one setup script, GitHub secrets).
 
+**Free, no credit card: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)** — the whole app as one free Render web service (`render.yaml`, `render/Dockerfile`) with a free MongoDB Atlas database. It sleeps when idle and its code sandbox is weaker (no network isolation), so it suits demos and small groups.
+
 ```bash
 # on a Linux server with Docker, after pointing your domain's DNS at it
 cp .env.example .env   # set DOMAIN, JWT_SECRET, RUNNER_TOKEN, MONGO_ROOT_PASSWORD,

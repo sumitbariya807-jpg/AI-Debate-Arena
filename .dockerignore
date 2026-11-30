@@ -1,0 +1,14 @@
+# Only used by builds whose context is the repository root (render/Dockerfile).
+# Secrets and bulky local folders never enter the build.
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+.git
+backups
+e2e
+**/test-results
+**/playwright-report
+.claude
+docs

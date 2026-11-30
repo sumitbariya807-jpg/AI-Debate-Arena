@@ -18,7 +18,8 @@ export const DEFAULT_STARTERS = {
   java: 'import java.util.*;\nimport java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));\n        // your code here\n    }\n}\n',
 };
 
-const RUN_TIMEOUT_MS = 45_000;
+// RUNNER_TIMEOUT_MS: raise on hosts where the runner sleeps when idle (Render free: ~1 min to wake)
+const RUN_TIMEOUT_MS = Number(process.env.RUNNER_TIMEOUT_MS) || 45_000;
 
 /** Compare program output with the expected output, ignoring trailing whitespace per line. */
 export function outputsMatch(actual, expected) {
