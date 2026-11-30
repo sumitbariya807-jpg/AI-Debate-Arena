@@ -27,7 +27,7 @@ An AI-powered placement-preparation platform: aptitude practice, timed and proct
 - **AI vs AI exhibitions**: two AI debaters argue a motion turn by turn and the judge scores both.
 - **Smart aptitude preparation**: a database-backed question bank (quantitative, logical, verbal, data interpretation, technical) with topic and difficulty tags. Topic-wise, random and timed practice; a **daily challenge** (5 questions, once a day, +15 XP); explanations after submitting; per-section and per-topic accuracy with recommendations for the weakest topics. Answers stay on the server until you submit.
 - **Online mock exams**: admin-configured tests (sections, question count, duration, marks per correct, negative marking, pass mark). Countdown timer, question palette, autosave of every answer, mark-for-review, and auto-submit at the deadline (a server sweeper also closes abandoned attempts). Scoring happens only on the server; results show a per-section breakdown, explanations and history.
-- **Coding round**: 8 starter problems (admin can add more) solved in JavaScript, Python, C, C++ or Java, in a syntax-highlighted editor (CodeMirror) with auto-indent, bracket matching and per-language drafts. Programs read stdin and print stdout. Run the visible samples or your own input as often as you like; a submission is judged against hidden tests too (accepted / wrong answer / runtime error / time limit / compilation error). Hidden tests are never sent to the browser. XP is awarded once per problem.
+- **Coding round**: 13 starter problems from easy to hard (admins can add more) solved in JavaScript, Python, C, C++ or Java, in a syntax-highlighted editor (CodeMirror) with auto-indent, bracket matching and per-language drafts. Programs read stdin and print stdout. Run the visible samples or your own input as often as you like; a submission is judged against hidden tests too (accepted / wrong answer / runtime error / time limit / compilation error). Hidden tests are never sent to the browser. XP is awarded once per problem.
 - **Study plan**: pick 1–4 weeks and minutes per day; the server builds a day-by-day schedule from your own results (weakest topics first, untried sections next) with a daily challenge every day, topic drills, coding problems, interviews and a weekly mock exam. Tick tasks off on the plan page or the dashboard.
 - **AI mock interviews**: choose a job role and type (technical, behavioural, HR, mixed) from admin-managed templates. Optional résumé text adds up to two questions about your projects and skills. Short or vague answers get up to two contextual follow-ups. The final evaluation scores relevance, structure, clarity and depth, with per-question comments and a history of past interviews. Every AI step has a labelled heuristic fallback when Gemini is unavailable.
 - **Career readiness**: a 0–100 score combining debate communication (30%), aptitude & exams (30%, exams weighted double), interviews (30%) and consistency (10%), with exam pass rate, per-section aptitude and suggested next steps.
@@ -35,8 +35,8 @@ An AI-powered placement-preparation platform: aptitude practice, timed and proct
 - **Debate DNA**: your average scores on each criterion and your argument style (evidence-driven, causal reasoner, challenger, concedes & counters).
 - **Live coach, fact-check and voice**: instant tips while you type, a claim checker, and speech-to-text plus read-aloud through the browser's speech APIs.
 - **Dashboard, leaderboards, results pages**: overall, weekly and monthly XP, and live-rating boards.
-- **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform and AI-health statistics. **Assessments admin** (`/admin/assessments`): question bank CRUD with search and filters, categories, mock exam configuration, interview templates, and exam / interview / practice results. Questions or exams that already have attempts are deactivated rather than deleted.
-- **Docker Compose** stack (MongoDB + backend + frontend) and a **Jenkins** pipeline with tests and a smoke test.
+- **Admin panel**: create / edit / delete topics; search and page through users; promote and demote admins; platform statistics, a live **AI health** banner, the **email outbox** and **browser error** reports. **Assessments admin** (`/admin/assessments`): question bank CRUD with search and filters, **CSV import** with a preview, categories, mock exam configuration (including proctoring rules), interview templates, coding problems, and exam / interview / practice / coding results. Questions or exams that already have attempts are deactivated rather than deleted.
+- **Docker Compose** stack (MongoDB + backend + frontend + sandboxed code runner), a production overlay with HTTPS (Caddy), and a **Jenkins** pipeline with backend tests, a smoke test, the sandbox self-test and Playwright browser tests.
 
 ### How the AI parts actually work
 
@@ -49,10 +49,11 @@ An AI-powered placement-preparation platform: aptitude practice, timed and proct
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite 5, Tailwind CSS 3, Framer Motion, Chart.js, React Router 6 |
+| Frontend | React 18, Vite 5, Tailwind CSS 3, Framer Motion, Chart.js, React Router 6, CodeMirror 6 |
 | Backend | Node.js, Express 4, Mongoose 8 (MongoDB), `ws` WebSockets, zod validation |
 | AI | Google Gemini via `@google/generative-ai` |
-| DevOps | Docker, Docker Compose, Jenkins, Node's built-in test runner |
+| Code runner | Separate Node service running JavaScript, Python 3, C/C++ (gcc) and Java 17 in a locked-down container |
+| DevOps | Docker, Docker Compose, Caddy (HTTPS), nginx, Jenkins, Node's built-in test runner, Playwright + axe-core |
 
 ## Quick start (Docker Compose)
 
@@ -87,8 +88,7 @@ Requires Node.js 20+ and a MongoDB you can reach (local or Atlas).
 cp .env.example .env                 # set MONGODB_URI and JWT_SECRET
 npm --prefix backend install
 npm --prefix frontend install
-npm --prefix backend run seed:topics
-npm --prefix backend run dev         # http://localhost:3001
+npm --prefix backend run dev         # http://localhost:3001 (adds the starter content on first start)
 npm --prefix frontend run dev        # http://localhost:5173
 ```
 
@@ -99,6 +99,8 @@ npm --prefix backend run make-admin -- <username-or-email>
 ```
 
 `make-admin` also supports `--demote` and `--list`, and refuses to demote the last admin. Role changes take effect on the user's next request.
+
+The coding round needs the code runner; without Docker, see *Code runner* below (otherwise those pages say the runner is unavailable and everything else works).
 
 ## Environment variables
 
@@ -170,23 +172,34 @@ docker compose exec runner node test/selftest.js
 ## Architecture
 
 ```
-Browser (React)
-  ├─ REST  /api/*     auth, profile, topics, debates, leaderboard, admin
-  └─ WS    /ws/debate JWT sent as a WebSocket subprotocol, checked before the connection opens
+Browser (React SPA, served by nginx with a strict CSP)
+  ├─ REST  /api/*      session in an httpOnly cookie (+ X-ADA-Request header on writes)
+  ├─ WS    /ws/debate  debate rounds vs the AI          ─┐ authenticated by the same
+  └─ WS    /ws/room    live Human vs Human rooms        ─┘ cookie during the upgrade
         │
 Express app (backend/src)
-  ├─ middleware/   auth (DB-backed role check), admin guard, error handling, ObjectId validation
-  ├─ routes/       REST endpoints (zod-validated)
-  ├─ ws/debate.js  WebSocket transport: one message = one round
+  ├─ middleware/  auth (session + tokenVersion + live role), admin guard, daily AI quota,
+  │               error handling, ObjectId validation
+  ├─ routes/      auth, profile, me (progress, export, delete), topics, debates, rooms,
+  │               practice (aptitude, exams, interviews, coding, study plan, fact-check),
+  │               leaderboard, admin, admin/assessments, telemetry, public stats  (zod-validated)
+  ├─ ws/          debate.js, room.js
   ├─ services/
-  │    ├─ debateEngine.js  rounds, timer, limits, locking, completion
-  │    └─ ai/              gemini.js (client), opponent.js, judge.js
-  └─ models/       User, Topic, Debate (rounds, scores, judge feedback embedded)
-        │
-MongoDB
+  │    ├─ debateEngine.js, roomEngine.js   rounds, timers, turn order, locking, judging
+  │    ├─ assessments.js                    aptitude practice, mock exams, scoring, proctoring
+  │    ├─ interviews.js, coding.js, studyPlan.js, practice.js (career readiness)
+  │    ├─ progress.js                       XP, streaks, badges, Elo (idempotent awards)
+  │    ├─ account.js, email.js              data export/deletion, reset & confirmation emails
+  │    └─ ai/  gemini.js (client), health.js (monitor + alerts), opponent.js, judge.js,
+  │            roomJudge.js, practiceAi.js — every AI step has a labelled fallback
+  └─ models/      User, Topic, Debate, Room, Practice (quizzes, interviews, invites),
+                  Assessment (questions, exams, attempts, templates), Coding, StudyPlan, XpEvent
+        │                                   │
+     MongoDB                    Code runner (runner/) on an internal-only network:
+                                compiles/runs submissions, never sees secrets
 ```
 
-Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backend/test/`), `frontend/` (React app), `docker-compose.yml`, `Jenkinsfile`.
+Project layout: `backend/` (API, scripts in `backend/scripts/`, tests in `backend/test/`), `frontend/` (React app), `runner/` (code execution service + self-test), `e2e/` (Playwright tests), `scripts/` (backups, Docker Desktop helper), `docker-compose.yml`, `docker-compose.prod.yml`, `Caddyfile`, `Jenkinsfile`.
 
 ## Code runner (coding round)
 
@@ -270,7 +283,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --
 
 **Why WebSockets instead of plain REST for rounds?** A round is a short conversation: the client sends an argument and the server pushes the AI's reply back in pieces, plus errors such as "round timer expired". A persistent socket gives the server a channel to push those events without polling. Debate state still lives in MongoDB, so REST is used to load and reload it.
 
-**How are admin endpoints protected?** The JWT proves who the user is; the middleware then loads the user from MongoDB and uses the stored role. `requireAdmin` checks that role. The token's own role claim is ignored, so a demoted admin loses access on their next request.
+**How are admin endpoints protected?** The session cookie's JWT proves who the user is; the middleware then loads the user from MongoDB, checks the token's `tokenVersion` (so signed-out sessions stop working), and uses the stored role. `requireAdmin` checks that role. The token's own role claim is ignored, so a demoted admin loses access on their next request.
 
 **Can a user fake their score?** No. Ending a debate calls `POST /api/debates/:id/complete` with no scores. The server judges the saved transcript and stores the result atomically, and a repeat call returns the stored result.
 
