@@ -21,7 +21,7 @@ async function post(path, body) {
 async function register(prefix) {
   const username = `e2e_${prefix}_${crypto.randomBytes(3).toString('hex')}`;
   const password = `${crypto.randomBytes(12).toString('base64url')}A1!`;
-  const r = await post('/api/auth/register', { fullName: `E2E ${prefix}`, username, email: `${username}@example.test`, password });
+  const r = await post('/api/auth/register', { fullName: `E2E ${prefix}`, username, email: `${username}@example.test`, password, acceptTerms: true });
   if (r.status !== 201) throw new Error(`Could not register ${username}: ${r.status} ${r.body.error || ''}`);
   return { username, password, token: r.body.token };
 }
