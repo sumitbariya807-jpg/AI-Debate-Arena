@@ -3,6 +3,8 @@
 // template role+category), so admin edits are never overwritten.
 import { QuestionCategory, Question, ExamConfig, InterviewTemplate } from '../models/Assessment.js';
 import { CodingProblem } from '../models/Coding.js';
+import { Topic } from '../models/Topic.js';
+import { STARTER_TOPICS } from '../../scripts/seed-topics.mjs';
 import { SEED_PROBLEMS } from '../data/codingSeedData.js';
 import { SEED_CATEGORIES, SEED_QUESTIONS, SEED_EXAMS, SEED_TEMPLATES } from '../data/assessmentSeedData.js';
 
@@ -22,6 +24,9 @@ export async function ensureAssessmentSeed() {
     exams: await upsertMissing(ExamConfig, SEED_EXAMS, (e) => ({ title: e.title })),
     templates: await upsertMissing(InterviewTemplate, SEED_TEMPLATES, (t) => ({ role: t.role, category: t.category })),
     codingProblems: await upsertMissing(CodingProblem, SEED_PROBLEMS, (p) => ({ slug: p.slug })),
+    // Starter debate motions only on a brand-new database, so topics an
+    // admin deleted on purpose don't come back
+    topics: (await Topic.estimatedDocumentCount()) === 0 ? (await Topic.insertMany(STARTER_TOPICS)).length : 0,
   };
   return counts;
 }

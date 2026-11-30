@@ -71,14 +71,13 @@ docker compose up --build
 - App: http://localhost:5173
 - Backend health: http://localhost:3001/health (200 when the database is connected)
 
-The stack uses its own MongoDB container. Load the starter topics and create your first admin (register in the app first):
+The stack uses its own MongoDB container. Starter debate topics, aptitude questions, mock exams, interview templates and coding problems are added automatically on first start. Create your first admin (register in the app first):
 
 ```bash
-docker compose exec backend npm run seed:topics
 docker compose exec backend npm run make-admin -- <your-username-or-email>
 ```
 
-The aptitude questions, mock exams, interview templates and coding problems are added automatically on first start. The first build takes a few minutes (the code runner image includes Python, gcc/g++ and Java). Without an SMTP server, password-reset and confirmation emails appear under **Admin → Email outbox**.
+The first build takes a few minutes (the code runner image includes Python, gcc/g++ and Java). Without an SMTP server, password-reset and confirmation emails appear under **Admin → Email outbox**.
 
 ## Local development (without Docker)
 
