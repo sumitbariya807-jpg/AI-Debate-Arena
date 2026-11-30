@@ -8,7 +8,7 @@ import { recordAiOutcome } from './health.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 // gemini-1.5-* models are retired. Override with GEMINI_MODEL in .env.
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 
 const RETRYABLE = new Set(['rate_limited', 'unavailable', 'timeout']);
 

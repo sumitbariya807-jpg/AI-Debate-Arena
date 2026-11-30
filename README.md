@@ -41,7 +41,7 @@ An AI-powered placement-preparation platform: aptitude practice, timed and proct
 ### How the AI parts actually work
 
 - **Replies are not token-streamed.** The server asks Gemini for a complete reply, saves it, then sends it to the browser in small chunks for a typing effect.
-- **Gemini calls** use `GEMINI_MODEL` (default `gemini-2.5-flash`), a per-attempt timeout, and retries with backoff for rate limits, server errors and timeouts. Errors are classified (`auth`, `config`, `rate_limited`, `timeout`, …) and shown in the Admin panel's AI Health card.
+- **Gemini calls** use `GEMINI_MODEL` (default `gemini-3.1-flash-lite`), a per-attempt timeout, and retries with backoff for rate limits, server errors and timeouts. Errors are classified (`auth`, `config`, `rate_limited`, `timeout`, …) and shown in the Admin panel's AI Health card.
 - **The judge** must return JSON in a fixed shape, which the server validates. The server, not the model, computes each side's overall score (mean of the five criteria) and the winner (a gap under 0.3 is a draw).
 - **User text is fenced** in the prompts and the model is told never to follow instructions inside it.
 
@@ -62,7 +62,7 @@ Requires Docker Desktop (or Docker Engine with Compose v2.24+).
 cp .env.example .env        # Windows: copy .env.example .env
 ```
 
-Edit `.env` and set at least `JWT_SECRET` (generate one with the command in the file). Add `GEMINI_API_KEY` to use the real AI. Then:
+Edit `.env` and set at least `JWT_SECRET` and `RUNNER_TOKEN` to two different long random strings (generate each with the command in the file). Add `GEMINI_API_KEY` to use the real AI; without it every AI feature uses a labelled built-in fallback. Then:
 
 ```bash
 docker compose up --build
@@ -77,6 +77,8 @@ The stack uses its own MongoDB container. Load the starter topics and create you
 docker compose exec backend npm run seed:topics
 docker compose exec backend npm run make-admin -- <your-username-or-email>
 ```
+
+The aptitude questions, mock exams, interview templates and coding problems are added automatically on first start. The first build takes a few minutes (the code runner image includes Python, gcc/g++ and Java). Without an SMTP server, password-reset and confirmation emails appear under **Admin → Email outbox**.
 
 ## Local development (without Docker)
 
