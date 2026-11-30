@@ -57,6 +57,11 @@ const ExamConfigSchema = new mongoose.Schema(
     marksPerCorrect: { type: Number, min: 0.25, max: 10, default: 1 },
     negativeMark: { type: Number, min: 0, max: 5, default: 0.25 }, // deducted per wrong answer
     passPercent: { type: Number, min: 0, max: 100, default: 50 },
+    // Integrity: shuffle answer options per student; require full screen;
+    // auto-submit after this many tab switches / full-screen exits (0 = never)
+    shuffleOptions: { type: Boolean, default: true },
+    requireFullscreen: { type: Boolean, default: false },
+    maxTabSwitches: { type: Number, min: 0, max: 20, default: 0 },
     active: { type: Boolean, default: true },
   },
   { timestamps: true }
@@ -74,7 +79,15 @@ const ExamAttemptSchema = new mongoose.Schema(
     configId: { type: mongoose.Schema.Types.ObjectId, ref: 'ExamConfig', required: true, index: true },
     config: { type: mongoose.Schema.Types.Mixed, required: true }, // snapshot at start
     questionIds: { type: [mongoose.Schema.Types.ObjectId], required: true },
-    answers: { type: [ExamAnswerSchema], default: [] },
+    answers: { type: [ExamAnswerSchema], default: [] }, // option indexes in the ORIGINAL order
+    // optionOrder[q][shownPosition] = original option index (per-student shuffle)
+    optionOrder: { type: [[Number]], default: undefined },
+    integrity: {
+      tabSwitches: { type: Number, default: 0 },
+      fullscreenExits: { type: Number, default: 0 },
+      endedEarly: { type: Boolean, default: false }, // auto-submitted for too many switches
+      events: { type: [{ type: { type: String }, at: Date, _id: false }], default: [] },
+    },
     status: { type: String, enum: ['in_progress', 'submitted', 'auto_submitted'], default: 'in_progress', index: true },
     startedAt: { type: Date, required: true },
     deadline: { type: Date, required: true, index: true },

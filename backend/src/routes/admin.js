@@ -9,6 +9,8 @@ import { User } from '../models/User.js';
 import { Topic } from '../models/Topic.js';
 import { Debate } from '../models/Debate.js';
 import { ClientError } from './telemetry.js';
+import { EmailOutbox } from '../services/email.js';
+import { aiHealth } from '../services/ai/health.js';
 import { getAiStats, geminiConfig, isGeminiConfigured } from '../services/ai/gemini.js';
 
 export const adminRouter = Router();
@@ -117,6 +119,14 @@ adminRouter.get('/topics', asyncHandler(async (_req, res) => {
 }));
 
 const toCounts = (rows) => Object.fromEntries(rows.map((r) => [r._id ?? 'unknown', r.n]));
+
+adminRouter.get('/ai-health', (_req, res) => res.json(aiHealth()));
+
+// Emails the app sent or stored (no SMTP configured -> stored only)
+adminRouter.get('/outbox', asyncHandler(async (req, res) => {
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 30));
+  res.json({ emails: await EmailOutbox.find({}).sort({ $natural: -1 }).limit(limit).lean(), smtpConfigured: Boolean(process.env.SMTP_URL) });
+}));
 
 // Browser errors reported by the frontend (newest first)
 adminRouter.get('/client-errors', asyncHandler(async (req, res) => {

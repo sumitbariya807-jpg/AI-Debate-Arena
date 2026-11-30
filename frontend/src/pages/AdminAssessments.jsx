@@ -211,7 +211,7 @@ function CategoriesTab({ categories, reload, flash }) {
 }
 
 // ------------------------------------------------------------------ exams
-const blankExam = { title: '', description: '', categories: [], difficulty: 'mixed', questionCount: 20, durationMin: 20, marksPerCorrect: 1, negativeMark: 0.25, passPercent: 50, active: true };
+const blankExam = { title: '', description: '', categories: [], difficulty: 'mixed', questionCount: 20, durationMin: 20, marksPerCorrect: 1, negativeMark: 0.25, passPercent: 50, shuffleOptions: true, requireFullscreen: false, maxTabSwitches: 0, active: true };
 
 function ExamsTab({ categories, flash }) {
   const [exams, setExams] = useState(null);
@@ -263,6 +263,14 @@ function ExamsTab({ categories, flash }) {
             <Field label="Negative / wrong"><input type="number" step="0.05" className={field} min={0} max={5} value={editing.negativeMark} onChange={num('negativeMark')} /></Field>
             <Field label="Pass %"><input type="number" className={field} min={0} max={100} value={editing.passPercent} onChange={num('passPercent')} /></Field>
           </div>
+          <fieldset className="rounded-2xl border border-white/10 p-4">
+            <legend className="label-mono px-1">Integrity</legend>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#E8A06A]" checked={editing.shuffleOptions !== false} onChange={(e) => setEditing((x) => ({ ...x, shuffleOptions: e.target.checked }))} /> Shuffle options per student</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#E8A06A]" checked={Boolean(editing.requireFullscreen)} onChange={(e) => setEditing((x) => ({ ...x, requireFullscreen: e.target.checked }))} /> Require full screen</label>
+              <label className="flex items-center gap-2">Auto-submit after <input type="number" min={0} max={20} className={`${field} w-20`} value={editing.maxTabSwitches || 0} onChange={(e) => setEditing((x) => ({ ...x, maxTabSwitches: Number(e.target.value) }))} /> tab switches (0 = never)</label>
+            </div>
+          </fieldset>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#E8A06A]" checked={editing.active} onChange={(e) => setEditing((x) => ({ ...x, active: e.target.checked }))} /> Visible to students</label>
           <div className="flex gap-2"><Button type="submit">Save exam</Button><Button type="button" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
           <div className="text-xs text-white/45">Changes apply to new attempts; exams already in progress keep their original rules.</div>
@@ -364,6 +372,7 @@ function ResultsTab({ flash }) {
               <span className="w-24 font-mono text-[11px] text-white/40">{r.at ? new Date(r.at).toLocaleDateString() : '—'}</span>
               <span className="w-32 truncate font-semibold">{r.username || '(deleted)'}</span>
               <span className="min-w-0 flex-1 truncate capitalize text-white/70">{r.title}{r.category ? ` · ${r.category}` : ''}</span>
+              {type === 'exams' && (r.integrity?.tabSwitches || r.integrity?.fullscreenExits) ? <Pill tone="ember" className="whitespace-nowrap">{r.integrity.endedEarly ? 'Ended early · ' : ''}{(r.integrity.tabSwitches || 0) + (r.integrity.fullscreenExits || 0)} switches</Pill> : null}
               {type === 'exams' ? <><Pill tone={r.result?.passed ? 'sage' : 'ember'}>{r.result?.passed ? 'Passed' : 'Not passed'}</Pill><span className="w-24 text-right font-display">{r.result?.percent}%</span></> : null}
               {type === 'interviews' ? <><Pill>{r.judgeSource === 'gemini' ? 'AI judged' : 'Heuristic'}</Pill><span className="w-24 text-right font-display">{r.scores?.overall ?? '—'}/10</span></> : null}
               {type === 'coding' ? <><Pill tone={r.status === 'accepted' ? 'sage' : 'ember'}>{String(r.status).replace('_', ' ')}</Pill><span className="w-24 text-right font-display">{r.passed}/{r.total}</span></> : null}

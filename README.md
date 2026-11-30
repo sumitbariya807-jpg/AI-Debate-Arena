@@ -1,6 +1,6 @@
 # AI Debate Arena
 
-A web platform for practising debate against an AI opponent. You pick a motion and a side, argue over several timed rounds, and an AI judge scores you and the AI on five criteria, picks a winner, and gives written feedback.
+An AI-powered placement-preparation platform: aptitude practice, timed and proctored mock exams, a coding round in five languages, AI mock interviews and a personal study plan — plus live debates against an AI or real people to sharpen communication. Scores, timers and answers are decided on the server, and every AI feature has a labelled fallback.
 
 > Status: all planned phases are implemented and tested: debates against AI and people (room codes, quick match, invitations, spectating), AI vs AI exhibitions, aptitude practice, mock interviews, career readiness, XP/levels/streaks/badges, Elo leagues, Debate DNA, a live communication coach, fact-checking and voice input. See [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) for the full write-up.
 
@@ -105,16 +105,25 @@ All configuration lives in the root `.env` (see `.env.example`). Never commit `.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `JWT_SECRET` | yes | Signs login tokens. At least 16 characters; the backend refuses to start without it. |
+| `JWT_SECRET` | yes | Signs session tokens. At least 16 characters; the backend refuses to start without it. |
+| `RUNNER_TOKEN` | yes (Compose) | Shared secret between the backend and the code runner. |
 | `MONGODB_URI` | yes (local dev) | MongoDB connection string. |
 | `CORS_ORIGIN` | no | Browser origin(s) allowed to call the API, comma-separated. Default `http://localhost:5173`. `*` is ignored. |
 | `PORT` | no | Backend port (default 3001). |
-| `GEMINI_API_KEY` | no | Enables the real AI opponent and judge. Without it, the labelled fallbacks are used. |
-| `GEMINI_MODEL` | no | Gemini model ID (default `gemini-2.5-flash`). |
+| `GEMINI_API_KEY` | no | Enables the AI opponent, judge, interviews and fact-check. Without it, the labelled fallbacks are used. |
+| `GEMINI_MODEL` | no | Gemini model ID. Google retires models: if it's wrong, the start-up check and the Admin AI banner say so. |
 | `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_RETRIES` | no | Per-attempt timeout (default 20000) and retries (default 2). |
+| `AI_DAILY_LIMIT` | no | AI requests per user per day (default 150; admins exempt). |
+| `ALERT_WEBHOOK_URL` | no | Slack/Discord/JSON webhook that's told when Gemini is degraded or down (at most every 30 min). |
+| `PUBLIC_APP_URL` | no | Base URL used in emailed links (reset, confirmation). |
+| `SMTP_URL`, `EMAIL_FROM` | no | Real email delivery, e.g. `smtps://user:pass@smtp.example.com:465`. Without it, emails are stored and shown under **Admin → Email outbox**. |
+| `TRUST_PROXY`, `COOKIE_SECURE` | prod | Set to `1` behind an HTTPS reverse proxy (the production compose file does this). |
+| `REGISTER_LIMIT_PER_HOUR` | no | Sign-ups per IP per hour (default 10). Raise only for test stacks. |
+| `DOMAIN`, `MONGO_ROOT_USER`, `MONGO_ROOT_PASSWORD` | prod | Production compose: public domain (HTTPS via Caddy) and the MongoDB login. |
+| `BACKUP_UPLOAD_CMD` | no | `scripts/backup.sh` runs it after each backup to copy it off the machine (`{}` = file). |
 | `DNS_SERVERS` | no | For `mongodb+srv://` URIs only: resolvers for the SRV lookup, or `system`. Default Google DNS. |
 | `DOCKER_MONGODB_URI` | no | Compose only: database for the backend container (default: bundled `mongo`). |
-| `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `PUBLIC_WS_URL` | no | Compose only: addresses the browser uses. The API/WS URLs are baked into the frontend at build time. |
+| `PUBLIC_API_URL`, `PUBLIC_WS_URL` | no | Compose only: addresses the browser uses. Baked into the frontend at build time and used for the CSP header. |
 
 ## Tests
 
@@ -155,7 +164,7 @@ docker compose exec runner node test/selftest.js
 
 ## CI (Jenkins)
 
-`Jenkinsfile` stages: install (backend and frontend in parallel) → backend tests against a throwaway MongoDB container → frontend build → Docker image builds → smoke test (`docker compose up --wait`, then check `/health` and the frontend). The agent needs Node 20+, Docker with Compose, `curl` and `openssl`.
+`Jenkinsfile` stages: install (backend and frontend in parallel) → backend tests against a throwaway MongoDB container → frontend build → Docker image builds → smoke test (`docker compose up --wait`, check `/health` and the frontend) → code-runner sandbox self-test → **Playwright end-to-end tests** (JUnit results and the HTML report are archived). The agent needs Node 20+, Docker with Compose, `curl` and `openssl`; `npx playwright install --with-deps chromium` installs the browser.
 
 ## Architecture
 
@@ -203,37 +212,58 @@ The backend authenticates to the runner with `RUNNER_TOKEN` (set in the root `.e
 
 ## Security notes
 
-- Every authenticated request re-reads the user's role from the database, so demotions and deletions apply immediately even though tokens last 7 days.
-- Debate scores are computed only on the server; `/complete` ignores the request body and can be repeated safely.
-- Rate limits (in-memory, per backend instance):
-  - Login: 10 attempts per 15 minutes per account name, and 30 per 15 minutes per IP.
-  - Registration: 10 per hour per IP.
-  - Debates: 8 arguments per minute and 20 new debates per 10 minutes per user.
-- Passwords: PBKDF2-SHA256 (120k iterations) hashed off the main thread. Checks are constant-time, and logins for unknown accounts take as long as wrong passwords, so timing doesn't reveal which accounts exist.
-- CORS is limited to `CORS_ORIGIN`; WebSocket upgrades from other origins are refused.
-- Secrets stay out of git (`.gitignore`) and out of Docker images (`.dockerignore`). Scripts and logs never print the database URI.
+- **Sessions** are JWTs in an **httpOnly, SameSite=Lax cookie** (Secure in production), so page scripts can't read them. Cookie-authenticated writes also need an `X-ADA-Request: 1` header, which other sites can't add (CSRF protection). API clients and tests may still send `Authorization: Bearer`.
+- Every request re-reads the user from the database: role changes and deletions apply immediately. Each token carries a `tokenVersion`; a password change or reset, or **Sign out everywhere**, bumps it and invalidates every older session (WebSockets included).
+- **Passwords**: at least 8 characters, PBKDF2-SHA256 (120k iterations) off the main thread, constant-time checks, and unknown accounts take as long as wrong passwords.
+- **Password reset**: single-use, 30-minute links stored only as SHA-256 hashes; the response is identical whether or not the email exists. **Email confirmation** links last 48 hours.
+- **Content-Security-Policy** (nginx): scripts only from the site itself, no inline scripts or `eval`, no framing, connections only to the API/WebSocket origins. Plus `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, and HSTS behind Caddy.
+- Rate limits: login (10 per 15 min per account, 30 per IP), sign-up (10 per hour per IP), reset/confirmation emails (3 per hour per address, 10 per IP), debates (8 arguments/min, 20 new per 10 min), code runs (12/min), and a **daily AI quota** per user stored in MongoDB.
+- Exam scores, debate scores and coding verdicts are computed only on the server; hidden tests and answers never reach the browser before submission.
+- Submitted code runs in an isolated container (see *Code runner*).
+- CORS is limited to `CORS_ORIGIN`; WebSocket upgrades from other origins are refused. Secrets stay out of git and Docker images.
+
+## Privacy
+
+- **Terms** and a plain-language **Privacy Policy** (`/terms`, `/privacy`). Sign-up requires accepting them, including that AI features send text to Google Gemini; accounts created earlier are asked once.
+- **Download my data** (Profile → Account & privacy) returns everything stored about the account as JSON, without secrets.
+- **Delete my account** (password + typing DELETE) removes the account and its debates, practice, exams, interviews, code, study plan, XP and AI-usage records. In shared live debates the name becomes "Deleted user". The last admin can't delete themselves.
+- Résumé text pasted into a mock interview is deleted when the interview finishes.
+
+## Deploying to production
+
+```bash
+# on a Linux server with Docker, after pointing your domain's DNS at it
+cp .env.example .env   # set DOMAIN, JWT_SECRET, RUNNER_TOKEN, MONGO_ROOT_PASSWORD,
+                       # GEMINI_API_KEY, GEMINI_MODEL, SMTP_URL, EMAIL_FROM, ALERT_WEBHOOK_URL
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
+```
+
+`docker-compose.prod.yml` adds **Caddy** (automatic HTTPS certificates, HTTP/3, HSTS) in front of everything and serves the app, API and WebSockets from one origin. Only ports 80/443 are published; MongoDB requires a password; cookies are `Secure`; `trust proxy` is set so rate limits see real client IPs. For extra code-runner isolation install gVisor and set `RUNNER_RUNTIME=runsc`. Schedule `scripts/backup.sh` with `COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"` and a `BACKUP_UPLOAD_CMD` so copies leave the server.
 
 ## Operations
 
-- **Backups**: `sh scripts/backup.sh` (or `powershell -File scripts\backup.ps1` on Windows) writes a gzipped `mongodump` archive to `backups/` and keeps the newest 14. Schedule it with cron or Task Scheduler. `sh scripts/restore.sh backups/<file>` restores one (it asks for confirmation and replaces the database). Copy backups off the machine for real safety.
+- **Backups**: `sh scripts/backup.sh` (or `powershell -File scripts\backup.ps1` on Windows) writes a gzipped `mongodump` archive to `backups/`, copies it off the machine with `BACKUP_UPLOAD_CMD` (e.g. `rclone copy {} remote:ada-backups`, `aws s3 cp {} s3://bucket/`), and keeps the newest 14 locally. It logs in to MongoDB when `MONGO_ROOT_PASSWORD` is set. `sh scripts/restore.sh backups/<file>` restores one after confirmation.
+- **AI health**: on start-up the backend makes one tiny Gemini call to check the key and model, then tracks the last 30 calls. The Admin panel shows *healthy / degraded / down* with the failure rate and reasons, and `ALERT_WEBHOOK_URL` gets a message when it turns bad — so a retired model or expired key no longer fails silently.
+- **Email outbox**: without `SMTP_URL`, reset and confirmation emails are stored and shown to admins (Admin → Email outbox), so local and classroom setups work without a mail server.
 - **Browser error reporting**: uncaught errors and React render errors in users' browsers are sent to `/api/telemetry/errors` (rate-limited, size-capped, stored in a 5 MB capped collection) and listed under **Browser errors** in the Admin panel. Each page has an error boundary, so one broken page shows a friendly message instead of a blank app; after a redeploy it offers a reload if an old page chunk is missing.
 - **Code-split frontend**: every page except the landing and auth pages is its own chunk, and React, charts, animation and the code editor are separate long-lived vendor chunks. The first page load is about half the JavaScript it was.
 - **Docker Desktop on Windows** sometimes fails to start after a reboot because of stale socket files. `powershell -File scripts\start-docker-desktop.ps1` sets those aside (renames, doesn't delete), starts Docker Desktop and waits until it's ready.
 
 ## Known limitations
 
-- Per-IP limits see the address that connects to the backend. Behind a reverse proxy, or through Docker Desktop's port forwarding, many users can share one address; configure Express `trust proxy` for a real deployment.
-- The leaderboard needs 3 completed debates to rank a player and is ordered by average score, then wins. There's no Elo rating yet.
+- Rate limits, in-flight locks, room presence and live room broadcasts are per backend process; running several backend instances would need a shared store/pub-sub (e.g. Redis). The daily AI quota, sessions and all data are already in MongoDB.
+- Exam proctoring is browser-level (tab switches, full screen, shuffled options, copy blocking). It deters casual cheating; it can't stop a second device or someone sitting next to the student.
+- The question bank (102 questions, 13 coding problems) is enough to practise with but small for daily use over months; grow it with CSV import.
+- Interview scoring without Gemini uses simple heuristics and is labelled as such.
 - AI replies are shown chunk by chunk after generation, not streamed token by token.
-- Rate limits, in-flight locks, room presence and live room broadcasts are per process; running several backend instances would need a shared store/pub-sub (e.g. Redis). Room state itself is in MongoDB, so a restart loses only who is currently connected.
 
 ## Roadmap
 
-All original phases are done. Possible next steps:
 1. Shared store (Redis) for rate limits and room broadcasts, to run several backend instances
-2. Real token-by-token streaming of AI replies
-3. Email or push notifications for invitations
-4. Larger question banks managed from the Admin panel
+2. Batch/cohort management for placement officers (assign exams to a class, class analytics)
+3. Larger question banks and company-specific paper patterns
+4. Email or push reminders for streaks, the daily challenge and invitations
+5. Real token-by-token streaming of AI replies
 
 ## Viva questions
 

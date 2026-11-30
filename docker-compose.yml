@@ -37,6 +37,8 @@ services:
       # Coding rounds: the isolated runner service below
       RUNNER_URL: http://runner:4000
       RUNNER_TOKEN: ${RUNNER_TOKEN:?Set RUNNER_TOKEN in the root .env (see .env.example)}
+      # Sign-ups per IP per hour (default 10). Test stacks raise it for e2e runs.
+      REGISTER_LIMIT_PER_HOUR: ${REGISTER_LIMIT_PER_HOUR:-10}
     networks: [default, sandbox]
     ports:
       - "3001:3001"
@@ -54,6 +56,9 @@ services:
       args:
         VITE_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:3001}
         VITE_WS_BASE_URL: ${PUBLIC_WS_URL:-ws://localhost:3001}
+    environment:
+      # Where the browser may connect (API + WebSocket), for the CSP header
+      CSP_CONNECT_SRC: "${PUBLIC_API_URL:-http://localhost:3001} ${PUBLIC_WS_URL:-ws://localhost:3001}"
     ports:
       - "5173:80"
     depends_on:

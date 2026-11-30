@@ -14,6 +14,8 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, token
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      // Required by the backend for cookie-authenticated writes (CSRF guard)
+      'X-ADA-Request': '1',
       ...(t ? { Authorization: `Bearer ${t}` } : {}),
       ...headers,
     },

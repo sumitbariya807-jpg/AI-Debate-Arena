@@ -3,7 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, asStudent } from './fixtures.js';
 
-const PUBLIC = ['/', '/login', '/register', '/leaderboard'];
+const PUBLIC = ['/', '/login', '/register', '/forgot-password', '/privacy', '/terms', '/leaderboard'];
 const SIGNED_IN = ['/dashboard', '/profile', '/practice', '/practice/aptitude', '/practice/exams', '/practice/coding', '/practice/coding/fizzbuzz', '/practice/plan', '/practice/interview'];
 
 async function scan(page, path) {

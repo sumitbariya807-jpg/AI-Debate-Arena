@@ -8,6 +8,7 @@ import { Pill, EmptyState } from '../components/Bits.jsx';
 import { Spinner } from '../components/Spinner.jsx';
 import { QuestionCard, ReviewList } from '../components/QuestionRunner.jsx';
 import { Reveal } from '../components/Reveal.jsx';
+import { useExamProctor, FullscreenGate, ProctorWarning } from '../components/ExamProctor.jsx';
 
 /** List of configured exams + history. */
 export function ExamList() {
@@ -55,6 +56,9 @@ export function ExamList() {
                 +{e.marksPerCorrect} per correct · −{e.negativeMark} per wrong · 0 for unanswered
                 {e.categories.length ? ` · ${e.categories.map((c) => c.replace('_', ' ')).join(', ')}` : ' · all sections'}
               </div>
+              {e.requireFullscreen || e.maxTabSwitches ? (
+                <div className="mt-2 text-xs text-ember-300">Proctored{e.requireFullscreen ? ' · full screen' : ''}{e.maxTabSwitches ? ` · ends after ${e.maxTabSwitches} tab switches` : ''}</div>
+              ) : null}
               <Button className="mt-5" onClick={() => go(e.id)} disabled={busy === e.id}>{busy === e.id ? 'Starting…' : 'Start exam →'}</Button>
             </Reveal>
           ))}
@@ -123,6 +127,8 @@ export function ExamAttempt() {
     }
   }, [id, apply]);
 
+  const proctor = useExamProctor(a, apply);
+
   // Time up: submit (the server would auto-submit anyway)
   useEffect(() => {
     if (running && left === 0) finish();
@@ -167,6 +173,11 @@ export function ExamAttempt() {
               <div key={k}><div className={`label-mono ${r.passed ? '!text-ink/55' : ''}`}>{k}</div><div className="mt-1 font-display text-2xl">{v}</div></div>
             ))}
           </div>
+          {a.integrity && (a.integrity.tabSwitches || a.integrity.fullscreenExits) ? (
+            <div className={`mt-4 text-sm ${r.passed ? 'text-ink/70' : 'text-ember-300'}`}>
+              {a.integrity.endedEarly ? 'Ended early for leaving the exam too often. ' : ''}Recorded: {a.integrity.tabSwitches} tab switch{a.integrity.tabSwitches === 1 ? '' : 'es'}{a.integrity.fullscreenExits ? `, ${a.integrity.fullscreenExits} full-screen exit${a.integrity.fullscreenExits === 1 ? '' : 's'}` : ''}.
+            </div>
+          ) : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/practice/exams"><Button variant={r.passed ? 'light' : 'primary'} className={r.passed ? '!bg-ink !text-stone-100' : ''}>Back to exams</Button></Link>
             <Link to="/practice/aptitude"><Button variant="ghost">Practise weak topics</Button></Link>
@@ -195,6 +206,8 @@ export function ExamAttempt() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+      {proctor.needsFullscreen ? <FullscreenGate max={proctor.max} /> : null}
+      <ProctorWarning text={proctor.warning} onClose={proctor.dismiss} />
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
           <div className="label-mono">{a.config.title}</div>
@@ -210,7 +223,9 @@ export function ExamAttempt() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <QuestionCard q={q} selected={cur.selected} onSelect={(k) => save({ selected: k })} disabled={saving && false} />
+          <div data-exam-question className="select-none">
+            <QuestionCard q={q} selected={cur.selected} onSelect={(k) => save({ selected: k })} disabled={saving && false} />
+          </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <Button variant="ghost" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>← Previous</Button>
             <Button variant={cur.marked ? 'danger' : 'ghost'} onClick={() => save({ marked: !cur.marked })}>{cur.marked ? '★ Marked for review' : '☆ Mark for review'}</Button>

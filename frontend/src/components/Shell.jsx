@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary, PageFallback } from './ErrorBoundary.jsx';
-import { Outlet, useLocation, NavLink, useNavigate } from 'react-router-dom';
+import { AccountNotices } from './AccountNotices.jsx';
+import { useOutlet, useLocation, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { fetchInvites } from '../api/practice';
@@ -23,7 +24,7 @@ function Logo() {
 }
 
 const navClass = ({ isActive }) =>
-  `px-3.5 py-1.5 rounded-full text-sm font-medium transition ${
+  `px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition ${
     isActive ? 'text-ink bg-stone-100' : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
   }`;
 
@@ -53,6 +54,10 @@ function MenuIcon({ open }) {
 
 export function Shell() {
   const { isAuthenticated, user, role, logout } = useAuth();
+  // Snapshot of the current page. The page that's animating out keeps its
+  // own snapshot; a live <Outlet/> would render the NEW page inside the old
+  // wrapper and then mount it a second time, wiping anything typed.
+  const outlet = useOutlet();
   const loc = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -84,16 +89,21 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  function doLogout() {
-    logout();
+  // Go to the public home page first, then end the session: clearing the
+  // user on a protected page would make its guard redirect to /login.
+  async function doLogout() {
     setMenuOpen(false);
+    await logout('/');
     navigate('/');
   }
 
+  // Placement prep first; debating is the communication-practice part
   const mainLinks = [
-    { to: '/', label: 'Home', end: true },
-    { to: '/topics', label: 'Arena' },
-    { to: '/practice', label: 'Practice' },
+    { to: '/practice', label: 'Prepare', end: true },
+    { to: '/practice/exams', label: 'Mock exams' },
+    { to: '/practice/coding', label: 'Coding' },
+    { to: '/practice/interview', label: 'Interviews' },
+    { to: '/topics', label: 'Debate' },
     { to: '/live', label: 'Live' },
     { to: '/leaderboard', label: 'Leaderboard' },
   ];
@@ -107,7 +117,7 @@ export function Shell() {
               <Logo />
             </button>
 
-            <nav className="hidden md:flex items-center gap-1.5" aria-label="Main">
+            <nav className="hidden xl:flex items-center gap-0.5" aria-label="Main">
               {mainLinks.map((l) => (
                 <NavLink key={l.to} to={l.to} end={l.end} className={navClass}>
                   {l.label}
@@ -122,7 +132,7 @@ export function Shell() {
 
             <div className="flex items-center gap-2">
               {isAuthenticated ? (
-                <div className="hidden md:flex items-center gap-2">
+                <div className="hidden xl:flex items-center gap-2">
                   <NavLink to="/dashboard" className={navClass}>
                     <span className="relative">
                       Dashboard
@@ -131,7 +141,9 @@ export function Shell() {
                   </NavLink>
                   <button
                     onClick={() => navigate('/profile')}
-                    className="px-3 py-2 rounded-xl text-sm text-white/85 hover:bg-white/5 transition border border-transparent hover:border-white/10"
+                    className="max-w-[9rem] truncate px-3 py-2 rounded-xl text-sm text-white/85 hover:bg-white/5 transition border border-transparent hover:border-white/10"
+                    title={user?.username}
+                    aria-label={`Profile: ${user?.username || ''}`}
                   >
                     {user?.username}
                   </button>
@@ -140,7 +152,7 @@ export function Shell() {
                   </button>
                 </div>
               ) : (
-                <div className="hidden md:flex items-center gap-2">
+                <div className="hidden xl:flex items-center gap-2">
                   <button
                     onClick={() => navigate('/login')}
                     className="px-3 py-2 rounded-xl text-sm bg-white/5 hover:bg-white/10 border border-white/10 transition"
@@ -158,7 +170,7 @@ export function Shell() {
 
               <button
                 type="button"
-                className="md:hidden inline-flex items-center justify-center h-10 w-10 rounded-xl bg-white/5 border border-white/10 text-white/90 focus-ring"
+                className="xl:hidden inline-flex items-center justify-center h-10 w-10 rounded-xl bg-white/5 border border-white/10 text-white/90 focus-ring"
                 aria-label={menuOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
@@ -179,7 +191,7 @@ export function Shell() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2 }}
-              className="md:hidden overflow-hidden border-t border-white/10 bg-[#070A12]/95"
+              className="xl:hidden overflow-hidden border-t border-white/10 bg-[#070A12]/95"
             >
               <div className="px-4 py-3 space-y-1">
                 {mainLinks.map((l) => (
@@ -221,6 +233,7 @@ export function Shell() {
           ) : null}
         </AnimatePresence>
       </header>
+      <AccountNotices />
 
       <main className="relative z-0">
         <AnimatePresence mode="wait">
@@ -233,7 +246,7 @@ export function Shell() {
           >
             <ErrorBoundary key={loc.pathname}>
               <Suspense fallback={<PageFallback />}>
-                <Outlet />
+                {outlet}
               </Suspense>
             </ErrorBoundary>
           </motion.div>
@@ -244,7 +257,9 @@ export function Shell() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 text-sm text-white/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>© {new Date().getFullYear()} AI Debate Arena</div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="label-mono">Argue · Listen · Improve</span>
+            <NavLink to="/privacy" className="hover:text-white">Privacy</NavLink>
+            <NavLink to="/terms" className="hover:text-white">Terms</NavLink>
+            <span className="label-mono">Practise · Prepare · Get placed</span>
           </div>
         </div>
       </footer>

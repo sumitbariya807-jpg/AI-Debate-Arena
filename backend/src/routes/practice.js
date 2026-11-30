@@ -20,10 +20,12 @@ import {
   submitExam,
   examHistory,
   assessmentAnalytics,
+  recordExamEvent,
 } from '../services/assessments.js';
 import { listProblems, getProblem, runSamples, submitSolution, codingSummary } from '../services/coding.js';
 import { generatePlan, getPlan, setTaskDone, deletePlan } from '../services/studyPlan.js';
 import { User } from '../models/User.js';
+import { aiQuota } from '../middleware/aiQuota.js';
 import { interviewCatalog, startInterview, getInterview, answerInterview, interviewHistory } from '../services/interviews.js';
 
 export const practiceRouter = Router();
@@ -32,7 +34,9 @@ practiceRouter.param('id', validateObjectIdParam);
 
 // AI-backed endpoints cost quota: keep them modest per user.
 const aiLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 30 });
-const limitAi = rateLimitMiddleware(aiLimiter, { message: 'Too many AI requests. Please wait a few minutes.' });
+const burstAi = rateLimitMiddleware(aiLimiter, { message: 'Too many AI requests. Please wait a few minutes.' });
+// Short-term burst limit + per-user daily quota
+const limitAi = [burstAi, aiQuota];
 const answersSchema = z.object({ answers: z.array(z.number().int().min(-1).max(10)).max(100) });
 
 // ---------------------------------------------------------------- aptitude practice
@@ -81,6 +85,12 @@ practiceRouter.patch('/exam-attempts/:id/answer', asyncHandler(async (req, res) 
     .safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'Send index plus selected and/or marked' });
   res.json({ saved: await saveExamAnswer({ userId: req.user.sub, attemptId: req.params.id, ...parsed.data }) });
+}));
+// Tab switch / full-screen exit during an exam (may end the attempt)
+practiceRouter.post('/exam-attempts/:id/event', asyncHandler(async (req, res) => {
+  const parsed = z.object({ type: z.enum(['tab_hidden', 'fullscreen_exit']) }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Unknown event type' });
+  res.json(await recordExamEvent({ userId: req.user.sub, attemptId: req.params.id, type: parsed.data.type }));
 }));
 practiceRouter.post('/exam-attempts/:id/submit', asyncHandler(async (req, res) => {
   res.json({ attempt: await submitExam({ userId: req.user.sub, attemptId: req.params.id }) });

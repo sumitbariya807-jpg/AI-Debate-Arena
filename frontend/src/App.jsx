@@ -8,6 +8,8 @@ import { Shell } from './components/Shell.jsx';
 import { Landing } from './pages/Landing.jsx';
 import { Login } from './pages/Login.jsx';
 import { Register } from './pages/Register.jsx';
+import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/AccountPages.jsx';
+import { Privacy, Terms } from './pages/Legal.jsx';
 
 const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
 
@@ -41,6 +43,11 @@ export default function App() {
         <Route index element={<Landing />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="terms" element={<Terms />} />
         <Route path="topics" element={<TopicSelect />} />
         <Route path="leaderboard" element={<Leaderboard />} />
 

@@ -118,6 +118,28 @@ describe('Interview, exam and aptitude modules (real MongoDB)', { skip: skipReas
       assert.equal(exam.negativeMark, 0.25);
     });
 
+    it('records tab switches and ends the attempt after the allowed number', async () => {
+      const strict = await api('POST', '/api/admin/assessments/exams', admin, { title: 'Strict proctored test', categories: ['verbal'], questionCount: 5, durationMin: 10, maxTabSwitches: 2, requireFullscreen: true });
+      assert.equal(strict.status, 201);
+      // A separate student, so other tests' counts aren't affected
+      const proctored = await User.create({ username: 'as_proctored', email: 'asp@example.test', passwordHash: 'x' });
+      const start = (await api('POST', `/api/practice/exams/${strict.body.exam._id}/start`, proctored)).body.attempt;
+      assert.equal(start.config.requireFullscreen, true);
+      assert.equal(start.config.maxTabSwitches, 2);
+      const ev = (type) => api('POST', `/api/practice/exam-attempts/${start.id}/event`, proctored, { type });
+      assert.equal((await ev('copy_paste')).status, 400);
+      assert.deepEqual((await ev('tab_hidden')).body, { recorded: true, total: 1, max: 2, remaining: 1 });
+      assert.equal((await ev('fullscreen_exit')).body.remaining, 0);
+      const over = (await ev('tab_hidden')).body;
+      assert.equal(over.endedEarly, true);
+      assert.equal(over.attempt.status, 'auto_submitted');
+      assert.deepEqual(over.attempt.integrity, { tabSwitches: 2, fullscreenExits: 1, endedEarly: true });
+      assert.equal((await ev('tab_hidden')).body.recorded, false, 'nothing recorded after the attempt ended');
+      const results = await api('GET', '/api/admin/assessments/results?type=exams', admin);
+      assert.equal(results.body.results.find((r) => r._id === start.id).integrity.tabSwitches, 2);
+      await api('DELETE', `/api/admin/assessments/exams/${strict.body.exam._id}`, admin);
+    });
+
     it('starts, resumes, saves answers and marks, then scores with negative marking', async () => {
       const start = await api('POST', `/api/practice/exams/${exam.id}/start`, user);
       assert.equal(start.status, 201);
@@ -126,7 +148,14 @@ describe('Interview, exam and aptitude modules (real MongoDB)', { skip: skipReas
       assert.ok(a.questions.every((q) => q.answer === undefined && q.category === 'quantitative'));
       assert.equal((await api('POST', `/api/practice/exams/${exam.id}/start`, user)).body.attempt.id, a.id, 'resumes the open attempt');
 
-      const right = await Promise.all(a.questions.map((q) => answerOf(q.id)));
+      // Options are shuffled per student: find the correct one by its text
+      const right = await Promise.all(a.questions.map(async (q) => {
+        const db = await Question.findById(q.id).lean();
+        return q.options.indexOf(db.options[db.answer]);
+      }));
+      const dbOptions = await Promise.all(a.questions.map(async (q) => (await Question.findById(q.id).lean()).options));
+      assert.ok(a.questions.some((q, i) => q.options.join('|') !== dbOptions[i].join('|')), 'options are shuffled for this student');
+      assert.ok(a.questions.every((q, i) => [...q.options].sort().join('|') === [...dbOptions[i]].sort().join('|')), 'same options, different order');
       for (let i = 0; i < 6; i++) await api('PATCH', `/api/practice/exam-attempts/${a.id}/answer`, user, { index: i, selected: right[i] });
       for (let i = 6; i < 8; i++) await api('PATCH', `/api/practice/exam-attempts/${a.id}/answer`, user, { index: i, selected: (right[i] + 1) % 4 });
       const mark = await api('PATCH', `/api/practice/exam-attempts/${a.id}/answer`, user, { index: 9, marked: true });
@@ -146,6 +175,9 @@ describe('Interview, exam and aptitude modules (real MongoDB)', { skip: skipReas
       assert.equal(done.result.percent, 55);
       assert.equal(done.result.passed, false, 'pass mark is 60%');
       assert.ok(done.questions.every((q) => typeof q.answer === 'number' && 'explanation' in q));
+      done.questions.slice(0, 6).forEach((q, i) => assert.equal(q.answer, right[i], 'review shows the answer in the student’s order'));
+      done.questions.slice(0, 6).forEach((q) => assert.equal(q.given, q.answer));
+      assert.deepEqual(done.integrity, { tabSwitches: 0, fullscreenExits: 0, endedEarly: false });
       assert.equal((await api('POST', `/api/practice/exam-attempts/${a.id}/submit`, user)).body.attempt.result.score, 5.5, 'submit is idempotent');
       assert.equal((await api('PATCH', `/api/practice/exam-attempts/${a.id}/answer`, user, { index: 0, selected: 0 })).status, 409);
     });
@@ -289,7 +321,7 @@ describe('Interview, exam and aptitude modules (real MongoDB)', { skip: skipReas
 
     it('lists results by type', async () => {
       const ex = (await api('GET', '/api/admin/assessments/results?type=exams', admin)).body;
-      assert.equal(ex.total, 3);
+      assert.equal(ex.total, 4, 'three attempts plus the proctored one');
       assert.equal(ex.results[0].username, 'as_user');
       assert.ok((await api('GET', '/api/admin/assessments/results?type=interviews', admin)).body.total >= 1);
       assert.ok((await api('GET', '/api/admin/assessments/results?type=practice', admin)).body.total >= 2);

@@ -129,7 +129,7 @@ export async function answerInterview({ userId, interviewId, answer, _followUp =
   const result = await _evaluate({ role: updated.roleName || updated.role, questions: updated.questions, answers: updated.answers });
   const done = await Interview.findOneAndUpdate(
     { _id: iv._id, status: 'evaluating' },
-    { $set: { status: 'completed', scores: result.scores, feedback: result.feedback, judgeSource: result.source, completedAt: new Date() } },
+    { $set: { status: 'completed', resumeText: '', scores: result.scores, feedback: result.feedback, judgeSource: result.source, completedAt: new Date() } },
     { new: true }
   );
   safely(award)(userId, { amount: 30 + Math.round(result.scores.overall * 4), reason: 'interview', refId: iv._id, statDelta: { interviews: 1 } });

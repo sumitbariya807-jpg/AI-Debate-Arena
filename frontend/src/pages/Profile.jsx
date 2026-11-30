@@ -7,6 +7,7 @@ import { Button } from '../components/Button.jsx';
 import { Input } from '../components/Input.jsx';
 import { TextArea } from '../components/TextArea.jsx';
 import { Avatar, AVATAR_COLORS, Pill, Stat, Meter } from '../components/Bits.jsx';
+import { AccountSettings } from '../components/AccountSettings.jsx';
 
 export function Profile() {
   const { user, refreshUser } = useAuth();
@@ -123,6 +124,8 @@ export function Profile() {
         ) : null}
         <div className="mt-4 text-sm"><Link to="/practice/plan" className="text-ember-300">Open my study plan →</Link></div>
       </div>
+
+      <div className="mt-4"><AccountSettings /></div>
     </div>
   );
 }

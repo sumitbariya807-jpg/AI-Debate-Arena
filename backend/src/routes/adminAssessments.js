@@ -200,6 +200,9 @@ const examSchema = z.object({
   marksPerCorrect: z.number().min(0.25).max(10).optional().default(1),
   negativeMark: z.number().min(0).max(5).optional().default(0.25),
   passPercent: z.number().min(0).max(100).optional().default(50),
+  shuffleOptions: z.boolean().optional().default(true),
+  requireFullscreen: z.boolean().optional().default(false),
+  maxTabSwitches: z.number().int().min(0).max(20).optional().default(0),
   active: z.boolean().optional().default(true),
 });
 
@@ -344,7 +347,7 @@ adminAssessmentsRouter.get('/results', asyncHandler(async (req, res) => {
   if (type === 'exams') {
     Model = ExamAttempt;
     match = { status: { $ne: 'in_progress' }, ...(configId && mongoose.isValidObjectId(configId) ? { configId: new mongoose.Types.ObjectId(configId) } : {}) };
-    project = { title: '$config.title', status: 1, result: 1, at: '$submittedAt' };
+    project = { title: '$config.title', status: 1, result: 1, integrity: { tabSwitches: '$integrity.tabSwitches', fullscreenExits: '$integrity.fullscreenExits', endedEarly: '$integrity.endedEarly' }, at: '$submittedAt' };
   } else if (type === 'interviews') {
     Model = Interview;
     match = { status: 'completed' };

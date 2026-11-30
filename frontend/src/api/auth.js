@@ -1,9 +1,9 @@
 import { apiFetch } from './client';
 
-export async function register({ fullName, username, email, password }) {
+export async function register({ fullName, username, email, password, acceptTerms }) {
   return apiFetch('/api/auth/register', {
     method: 'POST',
-    body: { fullName, username, email, password },
+    body: { fullName, username, email, password, acceptTerms },
   });
 }
 

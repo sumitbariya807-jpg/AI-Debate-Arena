@@ -17,7 +17,9 @@ RUN npm run build
 
 # ---- serve ----
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The official image fills ${VAR}s in /etc/nginx/templates/*.template at start-up
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+ENV CSP_CONNECT_SRC="http://localhost:3001 ws://localhost:3001"
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1

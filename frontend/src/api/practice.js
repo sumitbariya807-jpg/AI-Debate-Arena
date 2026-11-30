@@ -16,6 +16,7 @@ export const examHistory = () => apiFetch('/api/practice/exams/history').then((r
 export const startExam = (configId) => apiFetch(`/api/practice/exams/${configId}/start`, { method: 'POST', body: {} }).then((r) => r.attempt);
 export const fetchExamAttempt = (id) => apiFetch(`/api/practice/exam-attempts/${id}`).then((r) => r.attempt);
 export const saveExamAnswer = (id, body) => apiFetch(`/api/practice/exam-attempts/${id}/answer`, { method: 'PATCH', body }).then((r) => r.saved);
+export const recordExamEvent = (id, type) => apiFetch(`/api/practice/exam-attempts/${id}/event`, { method: 'POST', body: { type } });
 export const submitExam = (id) => apiFetch(`/api/practice/exam-attempts/${id}/submit`, { method: 'POST', body: {} }).then((r) => r.attempt);
 
 // interviews

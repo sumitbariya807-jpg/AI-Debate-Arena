@@ -1,0 +1,17 @@
+# Production reverse proxy (used by docker-compose.prod.yml).
+# Caddy gets and renews the HTTPS certificate for $DOMAIN automatically.
+# The API, WebSockets and the app share one origin, so the session cookie is
+# first-party and no CORS is needed in the browser.
+{$DOMAIN} {
+	encode zstd gzip
+
+	@backend path /api/* /ws/* /health
+	reverse_proxy @backend backend:3001
+
+	reverse_proxy frontend:80
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

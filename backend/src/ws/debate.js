@@ -13,7 +13,7 @@
 //   { type: 'AI_CHUNK', chunk }
 //   { type: 'AI_END', round, state, lateArgumentDiscarded, aiFallback }
 //   { type: 'ERROR', code, error }
-import jwt from 'jsonwebtoken';
+import { tokenFromRequest as sessionFromHttp, resolveSession } from '../utils/session.js';
 import { z } from 'zod';
 import { User } from '../models/User.js';
 import { isValidObjectId } from '../middleware/validateObjectId.js';
@@ -49,21 +49,12 @@ function allowedOrigin(origin) {
 export async function verifyDebateClient({ req, origin }, done) {
   try {
     if (!allowedOrigin(origin)) return done(false, 403, 'Origin not allowed');
-    const token = tokenFromRequest(req);
+    // Subprotocol token (API clients/tests) or the session cookie (browsers)
+    const token = tokenFromRequest(req) || sessionFromHttp(req)?.token;
     if (!token) return done(false, 401, 'Missing token');
-
-    let payload;
-    try {
-      payload = jwt.verify(token, process.env.JWT_SECRET);
-    } catch {
-      return done(false, 401, 'Invalid token');
-    }
-    if (!isValidObjectId(payload?.sub)) return done(false, 401, 'Invalid token');
-
-    const user = await User.findById(payload.sub).select('_id role').lean();
-    if (!user) return done(false, 401, 'User no longer exists');
-
-    req.debateUser = { sub: user._id.toString(), role: user.role };
+    const { user, error } = await resolveSession(token);
+    if (error) return done(false, 401, error);
+    req.debateUser = user;
     return done(true);
   } catch (err) {
     console.error('[ws] auth check failed:', err?.name || 'error');

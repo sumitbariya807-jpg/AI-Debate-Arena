@@ -10,6 +10,7 @@ test('register, log out and log back in', async ({ page }) => {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Email').fill(`${username}@example.test`);
   await page.getByLabel('Password').fill(password);
+  await page.getByRole('checkbox', { name: /I agree to the Terms/ }).check();
   await page.getByRole('main').getByRole('button', { name: 'Register' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByText('Career readiness').first()).toBeVisible();

@@ -2,7 +2,7 @@
 // navigation works from the mobile menu.
 import { test, expect, asStudent } from './fixtures.js';
 
-const PAGES = ['/', '/login', '/register', '/leaderboard', '/topics'];
+const PAGES = ['/', '/login', '/register', '/forgot-password', '/privacy', '/terms', '/leaderboard', '/topics'];
 const SIGNED_IN = ['/dashboard', '/profile', '/practice', '/practice/aptitude', '/practice/exams', '/practice/coding', '/practice/coding/two-sum-indices', '/practice/plan', '/practice/interview'];
 
 async function overflow(page) {

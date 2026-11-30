@@ -15,6 +15,15 @@ const UserSchema = new mongoose.Schema(
     avatarColor: { type: String, enum: AVATAR_COLORS, default: 'amber' },
     targetRole: { type: String, trim: true, maxlength: 60, default: '' }, // career goal, used by Career Readiness
 
+    // Account & privacy
+    emailVerified: { type: Boolean, default: false },
+    emailVerifyTokenHash: { type: String, default: null, select: false },
+    emailVerifyExpires: { type: Date, default: null, select: false },
+    resetTokenHash: { type: String, default: null, select: false },
+    resetTokenExpires: { type: Date, default: null, select: false },
+    tokenVersion: { type: Number, default: 0 }, // bump to sign out every session
+    termsAcceptedAt: { type: Date, default: null },
+
     // Progress (see services/progress.js). All defaulted: old users start at zero.
     xp: { type: Number, default: 0, min: 0 },
     elo: { type: Number, default: 1200 }, // Human vs Human rating

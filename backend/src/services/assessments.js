@@ -215,11 +215,32 @@ const publicConfig = (c) => ({
   marksPerCorrect: c.marksPerCorrect,
   negativeMark: c.negativeMark,
   passPercent: c.passPercent,
+  shuffleOptions: c.shuffleOptions !== false,
+  requireFullscreen: Boolean(c.requireFullscreen),
+  maxTabSwitches: c.maxTabSwitches || 0,
 });
+
+// "All of the above"-style options only make sense in their written order
+const ORDER_BOUND = /\b(all|none|both|neither) of (the )?(above|these|them)\b|^(all|none|both) of these$/i;
+function optionOrderFor(q, enabled) {
+  const ids = q.options.map((_, i) => i);
+  if (!enabled || q.options.some((o) => ORDER_BOUND.test(o))) return ids;
+  return shuffle(ids);
+}
+const orderOf = (attempt, i, q) => attempt.optionOrder?.[i]?.length === q.options.length ? attempt.optionOrder[i] : q.options.map((_, k) => k);
+const toShown = (order, original) => (original < 0 ? original : order.indexOf(original));
+/** A question as this student sees it: options permuted, answer index mapped. */
+function shownQuestion(q, order, finished) {
+  const base = finished ? reviewQuestion(q) : publicQuestion(q);
+  const out = { ...base, options: order.map((k) => q.options[k]) };
+  if (finished) out.answer = toShown(order, q.answer);
+  return out;
+}
 
 function examState(attempt, questions, now = Date.now()) {
   const a = attempt.toObject ? attempt.toObject() : attempt;
   const finished = a.status !== 'in_progress';
+  const orders = questions.map((q, i) => orderOf(a, i, q));
   return {
     id: String(a._id),
     status: a.status,
@@ -227,8 +248,13 @@ function examState(attempt, questions, now = Date.now()) {
     startedAt: a.startedAt,
     deadline: a.deadline,
     serverTime: new Date(now).toISOString(),
-    answers: a.answers.map((x) => ({ selected: x.selected, marked: x.marked })),
-    questions: questions.map((q, i) => (finished ? { ...reviewQuestion(q), given: a.answers[i]?.selected ?? -1 } : publicQuestion(q))),
+    // Answers are stored in the original option order; show them in this student's order
+    answers: a.answers.map((x, i) => ({ selected: orders[i] ? toShown(orders[i], x.selected) : x.selected, marked: x.marked })),
+    questions: questions.map((q, i) => {
+      const shown = shownQuestion(q, orders[i], finished);
+      return finished ? { ...shown, given: toShown(orders[i], a.answers[i]?.selected ?? -1) } : shown;
+    }),
+    integrity: { tabSwitches: a.integrity?.tabSwitches || 0, fullscreenExits: a.integrity?.fullscreenExits || 0, endedEarly: Boolean(a.integrity?.endedEarly) },
     result: finished ? a.result : null,
   };
 }
@@ -273,6 +299,9 @@ export async function startExam({ userId, configId, now = Date.now() }) {
   }
   const questionIds = shuffle(chosen).slice(0, config.questionCount);
   if (!questionIds.length) throw new EngineError('NOT_FOUND', 'This exam has no questions available yet', 404);
+  const picked = await Question.find({ _id: { $in: questionIds } }).select('options').lean();
+  const optsById = new Map(picked.map((q) => [String(q._id), q]));
+  const optionOrder = questionIds.map((id) => optionOrderFor(optsById.get(String(id)) || { options: [] }, config.shuffleOptions !== false));
 
   const attempt = await ExamAttempt.create({
     userId,
@@ -280,6 +309,7 @@ export async function startExam({ userId, configId, now = Date.now() }) {
     config: publicConfig(config),
     questionIds,
     answers: questionIds.map(() => ({ selected: -1, marked: false })),
+    optionOrder,
     startedAt: new Date(now),
     deadline: new Date(now + config.durationMin * 60_000),
   });
@@ -307,16 +337,46 @@ export async function saveExamAnswer({ userId, attemptId, index, selected, marke
   if (!Number.isInteger(index) || index < 0 || index >= attempt.questionIds.length) throw new EngineError('INVALID', 'Invalid question index');
 
   const $set = { [`answers.${index}.savedAt`]: new Date(now) };
+  let order = null;
   if (selected !== undefined) {
     const q = await Question.findById(attempt.questionIds[index]).select('options').lean();
     if (!Number.isInteger(selected) || selected < -1 || selected >= (q?.options.length ?? 0)) throw new EngineError('INVALID', 'Invalid option');
-    $set[`answers.${index}.selected`] = selected;
+    // The client sends the position it showed; store the original option index
+    order = orderOf(attempt, index, q);
+    $set[`answers.${index}.selected`] = selected < 0 ? -1 : order[selected];
   }
   if (marked !== undefined) $set[`answers.${index}.marked`] = Boolean(marked);
 
   const updated = await ExamAttempt.findOneAndUpdate({ _id: attempt._id, status: 'in_progress' }, { $set }, { new: true });
   if (!updated) throw new EngineError('EXAM_OVER', 'This exam has ended', 409);
-  return { index, selected: updated.answers[index].selected, marked: updated.answers[index].marked, savedAt: now };
+  const stored = updated.answers[index].selected;
+  return { index, selected: order ? toShown(order, stored) : selected ?? null, marked: updated.answers[index].marked, savedAt: now };
+}
+
+export const INTEGRITY_EVENTS = ['tab_hidden', 'fullscreen_exit'];
+/**
+ * Records a tab switch / full-screen exit. If the exam allows at most N and
+ * this goes over, the attempt is submitted straight away.
+ */
+export async function recordExamEvent({ userId, attemptId, type, now = Date.now() }) {
+  if (!INTEGRITY_EVENTS.includes(type)) throw new EngineError('INVALID', 'Unknown event');
+  const attempt = await loadOwnAttempt(userId, attemptId);
+  if (attempt.status !== 'in_progress') return { recorded: false, status: attempt.status };
+  const field = type === 'tab_hidden' ? 'integrity.tabSwitches' : 'integrity.fullscreenExits';
+  const updated = await ExamAttempt.findOneAndUpdate(
+    { _id: attempt._id, status: 'in_progress' },
+    { $inc: { [field]: 1 }, $push: { 'integrity.events': { $each: [{ type, at: new Date(now) }], $slice: -50 } } },
+    { new: true }
+  );
+  if (!updated) return { recorded: false, status: 'submitted' };
+  const total = (updated.integrity?.tabSwitches || 0) + (updated.integrity?.fullscreenExits || 0);
+  const max = updated.config?.maxTabSwitches || 0;
+  if (max > 0 && total > max) {
+    await ExamAttempt.updateOne({ _id: updated._id }, { $set: { 'integrity.endedEarly': true } });
+    const done = await finalize(await ExamAttempt.findById(updated._id), 'auto_submitted', now);
+    return { recorded: true, total, max, endedEarly: true, attempt: examState(done, await examQuestions(done), now) };
+  }
+  return { recorded: true, total, max, remaining: max > 0 ? max - total : null };
 }
 
 export function scoreExam(config, questions, answers) {

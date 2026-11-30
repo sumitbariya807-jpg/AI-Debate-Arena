@@ -2,7 +2,6 @@
 // stores them for the admin panel. Best effort: never throws, de-duplicates,
 // and sends at most 10 reports per page load.
 import { API_BASE_URL } from './env';
-import { getToken } from '../auth/token';
 
 const seen = new Set();
 let sent = 0;
@@ -22,10 +21,10 @@ export function reportClientError(error, extra = {}) {
       path: window.location.pathname,
       userAgent: navigator.userAgent.slice(0, 300),
     });
-    const token = getToken();
     fetch(`${API_BASE_URL.replace(/\/$/, '')}/api/telemetry/errors`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body,
       keepalive: true,
     }).catch(() => {});

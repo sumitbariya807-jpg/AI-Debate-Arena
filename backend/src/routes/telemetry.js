@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
+import { tokenFromRequest } from '../utils/session.js';
 
 const clientErrorSchema = new mongoose.Schema(
   {
@@ -33,10 +34,10 @@ const reportSchema = z.object({
 });
 
 function optionalUserId(req) {
-  const h = req.headers.authorization;
-  if (!h?.startsWith('Bearer ')) return null;
+  const found = tokenFromRequest(req);
+  if (!found) return null;
   try {
-    const p = jwt.verify(h.slice(7), process.env.JWT_SECRET);
+    const p = jwt.verify(found.token, process.env.JWT_SECRET);
     return mongoose.isValidObjectId(p?.sub) ? p.sub : null;
   } catch {
     return null;

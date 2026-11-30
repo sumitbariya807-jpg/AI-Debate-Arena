@@ -6,6 +6,8 @@ import dns from 'dns';
 import { createServer } from './server.js';
 import { ensureAssessmentSeed } from './services/assessmentSeed.js';
 import { startExamSweeper } from './services/assessments.js';
+import { probeModel } from './services/ai/gemini.js';
+import { recordProbe } from './services/ai/health.js';
 
 // Last line of defence: log instead of silently dying. Route errors are
 // handled by asyncHandler + errorHandler; this only catches stray promises.
@@ -40,6 +42,13 @@ async function start() {
   const seeded = await ensureAssessmentSeed();
   if (Object.values(seeded).some(Boolean)) console.log('Assessment content added:', seeded);
   startExamSweeper();
+  // Check the Gemini key and model once, in the background
+  if (process.env.GEMINI_API_KEY && process.env.AI_STARTUP_PROBE !== '0') {
+    probeModel().then((r) => {
+      recordProbe(r);
+      console[r.ok ? 'log' : 'error'](`[ai] start-up check: ${r.ok ? 'OK' : 'FAILED'} — ${r.message}`);
+    });
+  }
 
   server.listen(PORT, () => {
     console.log(`Backend listening on port ${PORT}`);

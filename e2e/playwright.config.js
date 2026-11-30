@@ -13,7 +13,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1, // tests share the dev database; keep them sequential
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: process.env.CI ? [['line'], ['junit', { outputFile: 'results.xml' }], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
   globalSetup: './global-setup.js',
   globalTeardown: './global-teardown.js',
   use: {

@@ -47,7 +47,7 @@ describe('API error handling and auth basics', () => {
       throw realError;
     };
     try {
-      const res = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'carol', email: 'c@x.com', password: 'secret1' } });
+      const res = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'carol', email: 'c@x.com', password: 'secret123', acceptTerms: true } });
       assert.equal(res.status, 400);
       assert.equal(res.body.error, 'Validation failed');
     } finally {
@@ -62,7 +62,7 @@ describe('API error handling and auth basics', () => {
       throw Object.assign(new Error('E11000'), { code: 11000, keyPattern: { email: 1 } });
     };
     try {
-      const res = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'alice', email: 'a@x.com', password: 'secret1' } });
+      const res = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'alice', email: 'a@x.com', password: 'secret123', acceptTerms: true } });
       assert.equal(res.status, 409);
     } finally {
       Object.assign(User, saved);
@@ -92,14 +92,14 @@ describe('API error handling and auth basics', () => {
 
   it('registers with a blank full name and logs in', async () => {
     const saved = { findOne: User.findOne, create: User.create };
-    const passwordHash = await hashPassword('secret1');
+    const passwordHash = await hashPassword('secret123');
     User.findOne = async () => null;
     User.create = async (doc) => ({ ...doc, _id: oid(), role: 'user' });
     try {
-      const reg = await request(srv.base, 'POST', '/api/auth/register', { body: { fullName: '', username: 'bob', email: 'b@x.com', password: 'secret1' } });
+      const reg = await request(srv.base, 'POST', '/api/auth/register', { body: { fullName: '', username: 'bob', email: 'b@x.com', password: 'secret123', acceptTerms: true } });
       assert.equal(reg.status, 201);
       User.findOne = async () => ({ _id: oid(), role: 'user', passwordHash });
-      const ok = await request(srv.base, 'POST', '/api/auth/login', { body: { emailOrUsername: 'bob', password: 'secret1' } });
+      const ok = await request(srv.base, 'POST', '/api/auth/login', { body: { emailOrUsername: 'bob', password: 'secret123' } });
       assert.equal(ok.status, 200);
       assert.ok(ok.body.token);
       const bad = await request(srv.base, 'POST', '/api/auth/login', { body: { emailOrUsername: 'bob', password: 'nope' } });

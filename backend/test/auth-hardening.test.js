@@ -91,14 +91,14 @@ describe('login and registration limits', () => {
 
   it('limits registrations per IP', async () => {
     const register = (i) =>
-      request(srv.base, 'POST', '/api/auth/register', { body: { username: `new_user_${i}`, email: `n${i}@example.test`, password: 'secret1' } });
+      request(srv.base, 'POST', '/api/auth/register', { body: { username: `new_user_${i}`, email: `n${i}@example.test`, password: 'secret123', acceptTerms: true } });
     for (let i = 0; i < 10; i++) assert.equal((await register(i)).status, 201);
     assert.equal((await register(10)).status, 429);
   });
 
   it('rejects absurdly long passwords before hashing', async () => {
     assert.equal((await login('known', 'x'.repeat(201))).status, 400);
-    const reg = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'longpw', email: 'l@example.test', password: 'x'.repeat(201) } });
+    const reg = await request(srv.base, 'POST', '/api/auth/register', { body: { username: 'longpw', email: 'l@example.test', password: 'x'.repeat(201), acceptTerms: true } });
     assert.equal(reg.status, 400);
   });
 });

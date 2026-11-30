@@ -30,6 +30,7 @@ export function Login() {
       navigate(returnPath(location.state), { replace: true });
     } catch (err) {
       setError(err?.message || 'Login failed');
+    } finally {
       setLoading(false);
     }
   }
@@ -63,6 +64,8 @@ export function Login() {
                   <span className="text-sm font-semibold">Password</span>
                   <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
                 </label>
+
+                <div className="-mt-2 text-right text-sm"><Link to="/forgot-password" className="text-white/60 hover:text-white underline-offset-4 hover:underline">Forgot password?</Link></div>
 
                 {error ? <div className="text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}
 

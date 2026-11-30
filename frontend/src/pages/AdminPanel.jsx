@@ -5,6 +5,8 @@ import { fetchAdminTopics, fetchAdminStats } from '../api/admin';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { AdminUsers } from '../components/AdminUsers.jsx';
 import { ClientErrors } from '../components/ClientErrors.jsx';
+import { AdminOutbox } from '../components/AdminOutbox.jsx';
+import { AiHealthBanner } from '../components/AiHealthBanner.jsx';
 import { createTopic, deleteTopic, updateTopic } from '../api/topics';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
@@ -288,6 +290,7 @@ export function AdminPanel() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+      <AiHealthBanner />
       <SectionHeader kicker="Admin" title="Admin Panel" subtitle="Manage topics, view users, and inspect platform statistics." actions={<Link to="/admin/assessments"><Button>Assessments admin →</Button></Link>} />
 
       {msg ? (
@@ -429,6 +432,7 @@ export function AdminPanel() {
 
           <AdminUsers currentUserId={user?._id} onMessage={setMsg} onRolesChanged={refresh} />
           <ClientErrors />
+          <AdminOutbox />
         </div>
       </div>
     </div>

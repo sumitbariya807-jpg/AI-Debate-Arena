@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Button } from '../components/Button.jsx';
 import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { returnPath } from './Login.jsx';
 
@@ -15,6 +15,7 @@ export function Register() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -23,10 +24,12 @@ export function Register() {
     setError(null);
     setLoading(true);
     try {
-      await register({ fullName, username, email, password });
+      await register({ fullName, username, email, password, acceptTerms: agree });
       navigate(returnPath(location.state), { replace: true });
     } catch (err) {
-      setError(err?.message || 'Registration failed');
+      const fe = err?.data?.details?.fieldErrors;
+      const first = fe && Object.values(fe).find((v) => v?.length);
+      setError(first?.[0] || err?.message || 'Registration failed');
       setLoading(false);
     }
   }
@@ -40,9 +43,9 @@ export function Register() {
               <div className="absolute -top-10 -left-10 h-40 w-40 rounded-full bg-neon-purple/15 blur-2xl" />
               <div className="relative">
                 <div className="text-xs font-semibold text-neon-purple/80 uppercase tracking-widest">Create account</div>
-                <div className="mt-3 text-3xl font-black">Start debating</div>
-                <div className="mt-3 text-white/70 leading-relaxed">Build an argument archive, see your judge scores, and climb the leaderboard.</div>
-                <div className="mt-5 text-xs text-white/60">No credit card. No noise. Just debate.</div>
+                <div className="mt-3 text-3xl font-black">Get placement-ready</div>
+                <div className="mt-3 text-white/70 leading-relaxed">Aptitude practice, timed mock exams, a coding round and AI mock interviews, plus debates to sharpen how you speak.</div>
+                <div className="mt-5 text-xs text-white/60">Free. Your data stays yours: export or delete it any time.</div>
               </div>
             </GlassCard>
           </motion.div>
@@ -66,7 +69,14 @@ export function Register() {
                 </label>
                 <label className="block">
                   <span className="text-sm font-semibold">Password</span>
-                  <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+                  <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} />
+                </label>
+
+                <label className="flex items-start gap-2 text-sm text-white/75">
+                  <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#E8A06A]" required />
+                  <span>
+                    I agree to the <Link to="/terms" className="underline underline-offset-2" target="_blank">Terms</Link> and <Link to="/privacy" className="underline underline-offset-2" target="_blank">Privacy Policy</Link>, including that answers I submit to AI features are processed by Google Gemini.
+                  </span>
                 </label>
 
                 {error ? <div className="text-sm text-red-200 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div> : null}

@@ -1,3 +1,4 @@
+import { recordAiOutcome } from './health.js';
 // Thin Gemini client: model from env, per-attempt timeout, retry with
 // backoff for transient failures, and errors classified into a small set
 // of kinds so callers can decide what to do (and so logs are meaningful).
@@ -113,6 +114,7 @@ export async function generateText({ prompt, systemInstruction, generationConfig
     try {
       const text = await attempt({ client, config, prompt, systemInstruction, generationConfig });
       stats.successes++;
+      recordAiOutcome(true);
       return { text, model: config.model };
     } catch (err) {
       lastError = err;
@@ -123,5 +125,19 @@ export async function generateText({ prompt, systemInstruction, generationConfig
       await sleep(base * 2 ** i + Math.floor(Math.random() * 250));
     }
   }
+  recordAiOutcome(false, lastError?.kind || 'unknown');
   throw lastError;
+}
+
+/** One tiny call to check the key and model at start-up (no retries). */
+export async function probeModel() {
+  const config = geminiConfig();
+  if (!config.apiKey) return { ok: false, kind: 'not_configured', message: 'GEMINI_API_KEY is not set' };
+  try {
+    await attempt({ client: new GoogleGenerativeAI(config.apiKey), config: { ...config, timeoutMs: Math.max(config.timeoutMs, 30000) }, prompt: 'Reply with OK.' });
+    return { ok: true, kind: null, message: `Model ${config.model} answered.` };
+  } catch (err) {
+    const hint = err.kind === 'config' ? ` Model "${config.model}" may be retired or misspelled; set GEMINI_MODEL.` : err.kind === 'auth' ? ' Check GEMINI_API_KEY.' : '';
+    return { ok: false, kind: err.kind, message: `${err.message}.${hint}` };
+  }
 }

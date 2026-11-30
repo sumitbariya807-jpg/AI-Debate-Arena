@@ -5,10 +5,12 @@
 // global-teardown.js wipes their data and progress after every run.
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+
+// E2E_COMPOSE lets CI point at its own compose project, e.g. "docker compose -p ada-ci-42"
+const COMPOSE = (process.env.E2E_COMPOSE || 'docker compose').split(/\s+/);
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { APP_URL, API_URL } from './playwright.config.js';
 
-export const TOKEN_KEY = 'ai-debate-arena.token';
 const ACCOUNTS = '.auth/accounts.json';
 
 async function post(path, body) {
@@ -33,7 +35,12 @@ async function signIn(account, prefix) {
   return register(prefix); // first run, or the account was deleted
 }
 
-const state = (token) => ({ cookies: [], origins: [{ origin: APP_URL, localStorage: [{ name: TOKEN_KEY, value: token }] }] });
+// Signed-in browser state = the httpOnly session cookie the backend sets.
+// Cookies ignore ports, so one cookie for the host covers the app and API.
+const state = (token) => ({
+  cookies: [{ name: 'ada_session', value: token, domain: new URL(APP_URL).hostname, path: '/', httpOnly: true, secure: APP_URL.startsWith('https:'), sameSite: 'Lax', expires: Math.floor(Date.now() / 1000) + 6 * 86_400 }],
+  origins: [],
+});
 
 export default async function globalSetup() {
   const health = await fetch(`${API_URL}/health`).catch(() => null);
@@ -46,7 +53,7 @@ export default async function globalSetup() {
   writeFileSync(ACCOUNTS, JSON.stringify({ student: { username: student.username, password: student.password }, admin: { username: admin.username, password: admin.password } }));
 
   // There's no API to self-promote (by design), so set the role in MongoDB
-  execFileSync('docker', ['compose', 'exec', '-T', 'mongo', 'mongosh', '--quiet', 'ai_debate_arena', '--eval', `db.users.updateOne({ username: '${admin.username}' }, { $set: { role: 'admin' } })`], { cwd: '..', stdio: 'pipe' });
+  execFileSync(COMPOSE[0], [...COMPOSE.slice(1), 'exec', '-T', 'mongo', 'mongosh', '--quiet', 'ai_debate_arena', '--eval', `db.users.updateOne({ username: '${admin.username}' }, { $set: { role: 'admin' } })`], { cwd: '..', stdio: 'pipe' });
 
   writeFileSync('.auth/student.json', JSON.stringify(state(student.token)));
   writeFileSync('.auth/admin.json', JSON.stringify(state(admin.token)));
