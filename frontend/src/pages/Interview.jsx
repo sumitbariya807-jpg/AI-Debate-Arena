@@ -10,6 +10,7 @@ import { RollingNumber } from '../components/RollingNumber.jsx';
 import { Meter, Pill } from '../components/Bits.jsx';
 import { VoiceButton, SpeakButton } from '../components/VoiceInput.jsx';
 import { CoachPanel } from '../components/Coach.jsx';
+import { ResumeDropzone } from '../components/ResumeDropzone.jsx';
 
 export function Interview() {
   const [roles, setRoles] = useState([]);
@@ -100,6 +101,8 @@ export function Interview() {
           </label>
           {showResume ? (
             <div className="mt-3">
+              <ResumeDropzone onText={setResume} disabled={busy} />
+              <div className="mt-4 mb-1 text-xs text-white/50">Or paste / edit the text:</div>
               <TextArea className="h-40" maxLength={6000} value={resume} onChange={(e) => setResume(e.target.value)} placeholder="Paste your résumé text: education, projects, skills…" />
               <div className="mt-1 text-xs text-white/40">{resume.length}/6000 · Used only for this interview’s questions.</div>
             </div>

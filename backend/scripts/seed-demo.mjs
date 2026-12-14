@@ -208,11 +208,11 @@ async function doCoding(t, p) {
     try {
       if (PY_WRONG[slug] && p.skill < 0.7) {
         const w = await api(t, 'POST', `/api/practice/coding/${slug}/submit`, { language: 'python', code: PY_WRONG[slug] });
-        log(`  coding ${slug} (first try): ${w.submission?.verdict}`);
+        log(`  coding ${slug} (first try): ${w.submission?.status} (${w.submission?.passed ?? "?"}/${w.submission?.total ?? "?"} tests)`);
         await sleep(6000);
       }
       const s = await api(t, 'POST', `/api/practice/coding/${slug}/submit`, { language: 'python', code: PY[slug] });
-      log(`  coding ${slug}: ${s.submission?.verdict}`);
+      log(`  coding ${slug}: ${s.submission?.status} (${s.submission?.passed ?? "?"}/${s.submission?.total ?? "?"} tests)`);
     } catch (e) {
       log(`  coding ${slug} skipped: ${e.message}`);
     }
