@@ -18,6 +18,7 @@ import { adminAssessmentsRouter } from './routes/adminAssessments.js';
 import { telemetryRouter } from './routes/telemetry.js';
 import { publicStatsRouter } from './routes/publicStats.js';
 import { proctorRouter } from './routes/proctor.js';
+import { oauthRouter } from './routes/oauth.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -38,6 +39,7 @@ export function createApp() {
     res.status(db ? 200 : 503).json({ ok: db, db: db ? 'connected' : 'disconnected' });
   });
 
+  app.use('/api/auth', oauthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/profile', profileRouter);
   app.use('/api/topics', topicsRouter);

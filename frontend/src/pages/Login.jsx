@@ -5,6 +5,7 @@ import { GlassCard } from '../components/GlassCard.jsx';
 import { Input } from '../components/Input.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { SocialSignIn } from '../components/SocialSignIn.jsx';
 
 // Where to go after login: the page that sent us here (e.g. an invite link), else the dashboard.
 export function returnPath(state) {
@@ -19,7 +20,7 @@ export function Login() {
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('oauth_error'));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -55,6 +56,7 @@ export function Login() {
         <div className="lg:col-span-7">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.05 }}>
             <GlassCard className="p-6 md:p-8">
+              <div className="mb-5"><SocialSignIn next={returnPath(location.state)} /></div>
               <form onSubmit={onSubmit} className="space-y-5">
                 <label className="block">
                   <span className="text-sm font-semibold">Email or Username</span>

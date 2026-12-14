@@ -47,6 +47,8 @@ const UserSchema = new mongoose.Schema(
       codingSolved: { type: Number, default: 0 },
       bestOverall: { type: Number, default: 0 },
     },
+    // Sign-in with Google / Microsoft (services/oauth.js): provider + stable subject id
+    oauth: { type: [{ provider: String, sub: String, linkedAt: Date, _id: false }], default: [] },
     // Proctoring: set after repeated violations (services/proctor.js); admins can clear it
     proctor: {
       blockedAt: { type: Date, default: null },
@@ -56,4 +58,5 @@ const UserSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+UserSchema.index({ 'oauth.provider': 1, 'oauth.sub': 1 }, { sparse: true });
 export const User = mongoose.model('User', UserSchema);

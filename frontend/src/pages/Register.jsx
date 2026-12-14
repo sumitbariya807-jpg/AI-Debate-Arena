@@ -6,6 +6,7 @@ import { Input } from '../components/Input.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { returnPath } from './Login.jsx';
+import { SocialSignIn } from '../components/SocialSignIn.jsx';
 
 export function Register() {
   const { register } = useAuth();
@@ -54,6 +55,7 @@ export function Register() {
         <div className="lg:col-span-7">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.05 }}>
             <GlassCard className="p-6 md:p-8">
+              <div className="mb-5"><SocialSignIn mode="register" next={returnPath(location.state)} /></div>
               <form onSubmit={onSubmit} className="space-y-5">
                 <label className="block">
                   <span className="text-sm font-semibold">Full Name</span>
