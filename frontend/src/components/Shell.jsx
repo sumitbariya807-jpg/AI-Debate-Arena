@@ -98,7 +98,13 @@ export function Shell() {
   }
 
   // Placement prep first; debating is the communication-practice part
-  const mainLinks = [
+  // Admins manage the platform: their menu is the admin area, not student practice
+  const mainLinks = role === 'admin' ? [
+    { to: '/admin', label: 'Admin dashboard', end: true },
+    { to: '/admin/assessments', label: 'Assessments' },
+    { to: '/live', label: 'Live debates' },
+    { to: '/leaderboard', label: 'Leaderboard' },
+  ] : [
     { to: '/practice', label: 'Prepare', end: true },
     { to: '/practice/exams', label: 'Mock exams' },
     { to: '/practice/coding', label: 'Coding' },
@@ -123,22 +129,17 @@ export function Shell() {
                   {l.label}
                 </NavLink>
               ))}
-              {role === 'admin' ? (
-                <NavLink to="/admin" className={navClass}>
-                  Admin
-                </NavLink>
-              ) : null}
             </nav>
 
             <div className="flex items-center gap-2">
               {isAuthenticated ? (
                 <div className="hidden xl:flex items-center gap-2">
-                  <NavLink to="/dashboard" className={navClass}>
+                  {role === 'admin' ? null : <NavLink to="/dashboard" className={navClass}>
                     <span className="relative">
                       Dashboard
                       {inviteCount ? <span className="absolute -right-2.5 -top-1 h-2 w-2 rounded-full bg-ember-500" aria-label={`${inviteCount} invitations`} /> : null}
                     </span>
-                  </NavLink>
+                  </NavLink>}
                   <button
                     onClick={() => navigate('/profile')}
                     className="max-w-[9rem] truncate px-3 py-2 rounded-xl text-sm text-white/85 hover:bg-white/5 transition border border-transparent hover:border-white/10"
@@ -201,17 +202,14 @@ export function Shell() {
                 ))}
                 {isAuthenticated ? (
                   <>
-                    <NavLink to="/dashboard" className={mobileNavClass}>
-                      Dashboard
-                    </NavLink>
+                    {role === 'admin' ? null : (
+                      <NavLink to="/dashboard" className={mobileNavClass}>
+                        Dashboard
+                      </NavLink>
+                    )}
                     <NavLink to="/profile" className={mobileNavClass}>
                       Profile{user?.username ? ` (${user.username})` : ''}
                     </NavLink>
-                    {role === 'admin' ? (
-                      <NavLink to="/admin" className={mobileNavClass}>
-                        Admin
-                      </NavLink>
-                    ) : null}
                     <div className="pt-2 mt-2 border-t border-white/10">
                       <button onClick={doLogout} className="w-full text-left px-4 py-3 rounded-xl text-base bg-white/10 hover:bg-white/15">
                         Logout

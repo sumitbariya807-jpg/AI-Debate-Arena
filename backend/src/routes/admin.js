@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { proctorOverview, userProctorEvents, unblockUser } from '../services/proctor.js';
+import { userOverview, blockUser, adminDeleteUser, platformActivity } from '../services/adminUsers.js';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { asyncHandler } from '../middleware/asyncHandler.js';
@@ -126,6 +127,18 @@ adminRouter.get('/users/:id/proctor-events', asyncHandler(async (req, res) => {
 adminRouter.post('/users/:id/unblock', asyncHandler(async (req, res) => {
   res.json(await unblockUser(req.params.id));
 }));
+adminRouter.get('/users/:id/overview', asyncHandler(async (req, res) => {
+  res.json(await userOverview(req.params.id));
+}));
+
+adminRouter.post('/users/:id/block', asyncHandler(async (req, res) => {
+  const reason = z.object({ reason: z.string().trim().max(200).optional() }).safeParse(req.body ?? {});
+  res.json(await blockUser(req.params.id, reason.success ? reason.data.reason : '', req.user.sub));
+}));
+
+adminRouter.delete('/users/:id', asyncHandler(async (req, res) => {
+  res.json(await adminDeleteUser(req.params.id, req.user.sub));
+}));
 
 adminRouter.get('/topics', asyncHandler(async (_req, res) => {
   const topics = await Topic.find({}).sort({ createdAt: -1 });
@@ -153,7 +166,7 @@ adminRouter.get('/client-errors', asyncHandler(async (req, res) => {
 }));
 
 adminRouter.get('/stats', asyncHandler(async (_req, res) => {
-  const [totalDebates, activeDebates, totalUsers, admins, totalTopics, replySources, judgeRows] = await Promise.all([
+  const [totalDebates, activeDebates, totalUsers, admins, totalTopics, replySources, judgeRows, activity] = await Promise.all([
     Debate.countDocuments({ completedAt: { $ne: null } }),
     Debate.countDocuments({ completedAt: null, 'rounds.0': { $exists: true } }),
     User.countDocuments({}),
@@ -164,6 +177,7 @@ adminRouter.get('/stats', asyncHandler(async (_req, res) => {
       { $match: { 'judge.source': { $exists: true } } },
       { $group: { _id: { source: '$judge.source', reason: '$judge.fallbackReason' }, n: { $sum: 1 } } },
     ]),
+    platformActivity(),
   ]);
 
   const judged = { gemini: 0, heuristic: 0 };
@@ -182,6 +196,7 @@ adminRouter.get('/stats', asyncHandler(async (_req, res) => {
     totalUsers,
     admins,
     totalTopics,
+    activity,
     ai: {
       configured: isGeminiConfigured(),
       model: geminiConfig().model,

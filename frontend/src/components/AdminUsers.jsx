@@ -3,6 +3,7 @@ import { fetchAdminUsers, setUserRole } from '../api/admin';
 import { GlassCard } from './GlassCard.jsx';
 import { Input } from './Input.jsx';
 import { Button } from './Button.jsx';
+import { AdminUserDetail } from './AdminUserDetail.jsx';
 
 const PAGE_SIZE = 20;
 
@@ -11,6 +12,7 @@ const PAGE_SIZE = 20;
  * `currentUserId` disables self-demotion in the UI (the server enforces it too).
  */
 export function AdminUsers({ currentUserId, onMessage, onRolesChanged }) {
+  const [viewId, setViewId] = useState(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState(''); // debounced copy of q
   const [role, setRole] = useState('all');
@@ -136,6 +138,7 @@ export function AdminUsers({ currentUserId, onMessage, onRolesChanged }) {
                   </td>
                   <td className="py-3 pr-3 text-white/60 whitespace-nowrap">{new Date(u.createdAt).toLocaleDateString()}</td>
                   <td className="py-3 text-right">
+                    <button onClick={() => setViewId(u._id)} className="mr-2 rounded-xl px-3 py-2 text-xs bg-white text-ink font-semibold hover:bg-white/90 transition whitespace-nowrap">View</button>
                     {u.role === 'admin' ? (
                       <button
                         onClick={() => changeRole(u, 'user')}
@@ -181,6 +184,7 @@ export function AdminUsers({ currentUserId, onMessage, onRolesChanged }) {
           </Button>
         </div>
       </div>
+      {viewId ? <AdminUserDetail userId={viewId} currentUserId={currentUserId} onClose={() => setViewId(null)} onMessage={onMessage} onChanged={() => { load(); onRolesChanged?.(); }} /> : null}
     </GlassCard>
   );
 }

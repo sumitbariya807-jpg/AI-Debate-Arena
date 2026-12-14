@@ -1,4 +1,5 @@
 import React, { lazy } from 'react';
+import { useAuth } from './auth/AuthContext.jsx';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin, RequireAuth } from './auth/guards.jsx';
 
@@ -36,6 +37,13 @@ const CodingProblem = page(() => import('./pages/Coding.jsx'), 'CodingProblem');
 const StudyPlan = page(() => import('./pages/StudyPlan.jsx'), 'StudyPlan');
 const AdminAssessments = page(() => import('./pages/AdminAssessments.jsx'), 'AdminAssessments');
 
+// Admins land on the admin dashboard; everyone else on their own progress.
+function DashboardOrAdmin() {
+  const { role, loading } = useAuth();
+  if (loading) return null;
+  return role === 'admin' ? <Navigate to="/admin" replace /> : <Dashboard />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -52,7 +60,7 @@ export default function App() {
         <Route path="leaderboard" element={<Leaderboard />} />
 
         <Route element={<RequireAuth />}>
-          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="dashboard" element={<DashboardOrAdmin />} />
           <Route path="profile" element={<Profile />} />
           <Route path="debate/:id" element={<DebateArena />} />
           <Route path="judge/:id" element={<JudgeResults />} />

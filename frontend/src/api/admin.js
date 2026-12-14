@@ -21,3 +21,8 @@ export async function fetchAdminStats() {
   const res = await apiFetch('/api/admin/stats', { method: 'GET' });
   return res;
 }
+
+// Full picture of one user + account control
+export const fetchUserOverview = (id) => apiFetch(`/api/admin/users/${id}/overview`);
+export const blockUserAdmin = (id, reason) => apiFetch(`/api/admin/users/${id}/block`, { method: 'POST', body: { reason } });
+export const deleteUserAdmin = (id) => apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });

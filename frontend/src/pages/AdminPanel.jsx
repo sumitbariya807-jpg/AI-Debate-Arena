@@ -292,7 +292,7 @@ export function AdminPanel() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
       <AiHealthBanner />
-      <SectionHeader kicker="Admin" title="Admin Panel" subtitle="Manage topics, view users, and inspect platform statistics." actions={<Link to="/admin/assessments"><Button>Assessments admin →</Button></Link>} />
+      <SectionHeader kicker="Admin" title="Admin Panel" subtitle="Full control: every user and their activity, blocking and unblocking, roles, topics, assessments and platform health." actions={<Link to="/admin/assessments"><Button>Assessments admin →</Button></Link>} />
 
       {msg ? (
         <div className="mb-4">
@@ -355,6 +355,25 @@ export function AdminPanel() {
                   <div className="text-xs text-white/60">Debates in progress</div>
                   <div className="text-xl font-black">{stats.activeDebates ?? 0}</div>
                 </div>
+                {stats.activity ? (
+                  <div className="col-span-2 grid grid-cols-2 gap-2 text-sm">
+                    {[
+                      ['Active today', stats.activity.activeToday],
+                      ['New users (7 days)', stats.activity.newUsersWeek],
+                      ['Interviews done', stats.activity.interviews],
+                      ['Live debates', stats.activity.liveDebates],
+                      ['Mock exams', `${stats.activity.exams} (${stats.activity.examPasses} passed)`],
+                      ['Aptitude quizzes', stats.activity.quizzes],
+                      ['Code submissions', `${stats.activity.codeSubmissions} (${stats.activity.codeAccepted} accepted)`],
+                      ['Blocked accounts', stats.activity.blockedUsers],
+                    ].map(([k, v]) => (
+                      <div key={k} className={`rounded-xl border px-3 py-2 ${k === 'Blocked accounts' && v ? 'border-red-500/40 bg-red-500/[0.06]' : 'border-white/10 bg-white/[0.03]'}`}>
+                        <div className="text-[11px] text-white/55">{k}</div>
+                        <div className="font-black">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <div className="text-white/60">{loading ? 'Loading stats…' : '—'}</div>

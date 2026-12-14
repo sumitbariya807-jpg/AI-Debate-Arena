@@ -37,3 +37,5 @@ e2e/results.xml
 
 # Demo account logins created by backend/scripts/seed-demo.mjs
 demo-accounts.local.json
+# Admin login created by backend/scripts/create-admin.mjs
+admin-login.local.txt
