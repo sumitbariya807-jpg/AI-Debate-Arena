@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { proctorOverview, userProctorEvents, unblockUser } from '../services/proctor.js';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { asyncHandler } from '../middleware/asyncHandler.js';
@@ -48,7 +49,7 @@ adminRouter.get('/users', asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select('_id username email fullName role createdAt')
+      .select('_id username email fullName role createdAt proctor')
       .lean(),
   ]);
 
@@ -111,6 +112,19 @@ adminRouter.patch('/users/:id/role', asyncHandler(async (req, res) => {
 
   console.log(`[admin] ${req.user.sub} set role of ${updated._id} to ${role}`);
   res.json({ user: updated, changed: true });
+}));
+
+// ---------------------------------------------------------------- proctoring
+adminRouter.get('/proctor', asyncHandler(async (_req, res) => {
+  res.json(await proctorOverview());
+}));
+
+adminRouter.get('/users/:id/proctor-events', asyncHandler(async (req, res) => {
+  res.json({ events: await userProctorEvents(req.params.id) });
+}));
+
+adminRouter.post('/users/:id/unblock', asyncHandler(async (req, res) => {
+  res.json(await unblockUser(req.params.id));
 }));
 
 adminRouter.get('/topics', asyncHandler(async (_req, res) => {

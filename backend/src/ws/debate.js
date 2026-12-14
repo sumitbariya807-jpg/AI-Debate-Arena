@@ -54,6 +54,7 @@ export async function verifyDebateClient({ req, origin }, done) {
     if (!token) return done(false, 401, 'Missing token');
     const { user, error } = await resolveSession(token);
     if (error) return done(false, 401, error);
+    if (user.blocked) return done(false, 403, 'Blocked after proctoring violations');
     req.debateUser = user;
     return done(true);
   } catch (err) {

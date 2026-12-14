@@ -9,6 +9,7 @@ import { createDebateSocket, argumentMessage, timeoutMessage } from '../lib/wsDe
 import { BigTimer } from '../components/RollingNumber.jsx';
 import { CoachPanel } from '../components/Coach.jsx';
 import { VoiceButton, SpeakButton } from '../components/VoiceInput.jsx';
+import { Proctored } from '../components/Proctored.jsx';
 
 const MAX_ARGUMENT_CHARS = 2000; // matches backend/src/services/ai/opponent.js
 
@@ -192,6 +193,7 @@ export function DebateArena() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+      <Proctored kind="debate" refId={debate?._id} active={Boolean(isActive)} />
       {loading ? (
         <GlassCard className="p-10 text-white/60">Loading debate…</GlassCard>
       ) : !debate ? (

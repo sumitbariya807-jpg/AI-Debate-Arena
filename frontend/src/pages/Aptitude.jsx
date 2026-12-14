@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Proctored } from '../components/Proctored.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchAptitudeCatalog, startQuiz, submitQuiz, quizHistory, fetchAnalytics } from '../api/practice';
 import { SectionHeader } from '../components/SectionHeader.jsx';
@@ -255,6 +256,7 @@ export function Aptitude() {
   const q = quiz.questions[index];
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10">
+      <Proctored kind="aptitude" refId={quiz.id} active={!result} />
       <div className="flex items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
           <div className="label-mono capitalize">{quiz.mode} practice</div>

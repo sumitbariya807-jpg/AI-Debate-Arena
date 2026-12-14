@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Proctored } from '../components/Proctored.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { fetchRoom, joinRoom, leaveRoom, quickMatch } from '../api/rooms';
 import { connectRoom } from '../lib/roomSocket';
@@ -235,6 +236,7 @@ export function RoomPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-10 space-y-4">
+      <Proctored kind="room" refId={room.code} active={Boolean(you) && room.status === 'active'} />
       <GlassCard className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

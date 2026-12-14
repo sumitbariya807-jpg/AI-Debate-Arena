@@ -1,5 +1,6 @@
 // Personal-data export and account deletion (right of access / erasure).
 import mongoose from 'mongoose';
+import { ProctorEvent } from '../models/ProctorEvent.js';
 import { User } from '../models/User.js';
 import { Debate } from '../models/Debate.js';
 import { Room } from '../models/Room.js';
@@ -61,6 +62,7 @@ export async function deleteUserAccount(userId) {
     CodeSubmission.deleteMany({ userId: uid }),
     StudyPlan.deleteMany({ userId: uid }),
     XpEvent.deleteMany({ userId: uid }),
+    ProctorEvent.deleteMany({ userId: uid }),
     AiUsage.deleteMany({ userId: uid }),
     Invite.deleteMany({ $or: [{ fromUserId: uid }, { toUserId: uid }] }),
     Room.updateMany({ hostId: uid }, { $set: { hostName: 'Deleted user' } }),

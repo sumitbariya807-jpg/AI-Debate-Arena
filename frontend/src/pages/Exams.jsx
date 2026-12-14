@@ -9,6 +9,7 @@ import { Spinner } from '../components/Spinner.jsx';
 import { QuestionCard, ReviewList } from '../components/QuestionRunner.jsx';
 import { Reveal } from '../components/Reveal.jsx';
 import { useExamProctor, FullscreenGate, ProctorWarning } from '../components/ExamProctor.jsx';
+import { Proctored } from '../components/Proctored.jsx';
 
 /** List of configured exams + history. */
 export function ExamList() {
@@ -206,6 +207,7 @@ export function ExamAttempt() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+      <Proctored kind="exam" refId={a.id} active={running} />
       {proctor.needsFullscreen ? <FullscreenGate max={proctor.max} /> : null}
       <ProctorWarning text={proctor.warning} onClose={proctor.dismiss} />
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">

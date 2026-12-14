@@ -22,6 +22,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     // Animations make timing flaky; the app respects reduced motion
     reducedMotion: 'reduce',
+    // Proctored pages need a camera and microphone: use Chromium's fake devices
+    permissions: ['camera', 'microphone'],
+    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
   },
   // PW_CHANNEL=msedge (or chrome) uses an installed browser instead of the
   // one `npx playwright install chromium` downloads.

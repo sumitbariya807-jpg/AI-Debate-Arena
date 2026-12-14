@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { requireNotBlocked } from '../middleware/requireNotBlocked.js';
 import { User } from '../models/User.js';
 import { Room } from '../models/Room.js';
 import { Invite } from '../models/Practice.js';
@@ -29,7 +30,7 @@ async function username(userId) {
   return u?.username || 'Player';
 }
 
-roomsRouter.post('/', rateLimitMiddleware(createLimiter, { message: 'Too many rooms created. Please wait a few minutes.' }), asyncHandler(async (req, res) => {
+roomsRouter.post('/', requireNotBlocked, rateLimitMiddleware(createLimiter, { message: 'Too many rooms created. Please wait a few minutes.' }), asyncHandler(async (req, res) => {
   const parsed = createSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
   const { topicId, maxRounds, turnTimeLimitSec } = parsed.data;
@@ -41,13 +42,13 @@ roomsRouter.post('/', rateLimitMiddleware(createLimiter, { message: 'Too many ro
 
 // Quick match: join someone already waiting, or open a room and wait.
 // Body: { topicId? } — omit for any topic. Format is fixed (QUICK_MATCH_FORMAT).
-roomsRouter.post('/quick', rateLimitMiddleware(quickLimiter, { message: 'Too many quick-match searches. Please wait a few minutes.' }), asyncHandler(async (req, res) => {
+roomsRouter.post('/quick', requireNotBlocked, rateLimitMiddleware(quickLimiter, { message: 'Too many quick-match searches. Please wait a few minutes.' }), asyncHandler(async (req, res) => {
   const topicId = req.body?.topicId ? String(req.body.topicId) : null;
   const { room, matched } = await quickMatch({ userId: req.user.sub, username: await username(req.user.sub), topicId });
   res.status(matched ? 200 : 201).json({ room: roomState(room, req.user.sub), matched });
 }));
 
-roomsRouter.post('/join',rateLimitMiddleware(joinLimiter, { message: 'Too many join attempts. Please wait a minute.' }), asyncHandler(async (req, res) => {
+roomsRouter.post('/join', requireNotBlocked, rateLimitMiddleware(joinLimiter, { message: 'Too many join attempts. Please wait a minute.' }), asyncHandler(async (req, res) => {
   const code = String(req.body?.code ?? '');
   const room = await joinRoom({ code, userId: req.user.sub, username: await username(req.user.sub) });
   await Invite.updateMany({ toUserId: req.user.sub, roomCode: room.code, status: 'pending' }, { $set: { status: 'accepted' } });

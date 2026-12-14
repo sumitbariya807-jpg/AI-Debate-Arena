@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { requireNotBlocked } from '../middleware/requireNotBlocked.js';
 import { validateObjectIdParam } from '../middleware/validateObjectId.js';
 import { createRateLimiter, rateLimitMiddleware } from '../utils/rateLimit.js';
 import { Exhibition } from '../models/Practice.js';
@@ -44,7 +45,7 @@ practiceRouter.get('/aptitude/catalog', asyncHandler(async (req, res) => {
   const [categories, daily] = await Promise.all([practiceCatalog(), dailyStatus(req.user.sub)]);
   res.json({ categories, daily });
 }));
-practiceRouter.post('/aptitude', asyncHandler(async (req, res) => {
+practiceRouter.post('/aptitude', requireNotBlocked, asyncHandler(async (req, res) => {
   const b = req.body ?? {};
   const session = await startPractice({
     userId: req.user.sub,
@@ -56,7 +57,7 @@ practiceRouter.post('/aptitude', asyncHandler(async (req, res) => {
   });
   res.status(201).json({ quiz: session });
 }));
-practiceRouter.post('/aptitude/:id/submit', asyncHandler(async (req, res) => {
+practiceRouter.post('/aptitude/:id/submit', requireNotBlocked, asyncHandler(async (req, res) => {
   const parsed = answersSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'answers must be a list of option indexes' });
   res.json({ result: await submitPractice({ userId: req.user.sub, attemptId: req.params.id, answers: parsed.data.answers }) });
@@ -72,13 +73,13 @@ practiceRouter.get('/exams', asyncHandler(async (_req, res) => {
 practiceRouter.get('/exams/history', asyncHandler(async (req, res) => {
   res.json({ attempts: await examHistory(req.user.sub) });
 }));
-practiceRouter.post('/exams/:id/start', asyncHandler(async (req, res) => {
+practiceRouter.post('/exams/:id/start', requireNotBlocked, asyncHandler(async (req, res) => {
   res.status(201).json({ attempt: await startExam({ userId: req.user.sub, configId: req.params.id }) });
 }));
 practiceRouter.get('/exam-attempts/:id', asyncHandler(async (req, res) => {
   res.json({ attempt: await getExamAttempt({ userId: req.user.sub, attemptId: req.params.id }) });
 }));
-practiceRouter.patch('/exam-attempts/:id/answer', asyncHandler(async (req, res) => {
+practiceRouter.patch('/exam-attempts/:id/answer', requireNotBlocked, asyncHandler(async (req, res) => {
   const parsed = z
     .object({ index: z.number().int().min(0), selected: z.number().int().min(-1).max(10).optional(), marked: z.boolean().optional() })
     .refine((v) => v.selected !== undefined || v.marked !== undefined, { message: 'Nothing to save' })
@@ -114,7 +115,7 @@ practiceRouter.get('/analytics', asyncHandler(async (req, res) => {
 practiceRouter.get('/interviews/catalog', asyncHandler(async (_req, res) => {
   res.json(await interviewCatalog());
 }));
-practiceRouter.post('/interviews', limitAi, asyncHandler(async (req, res) => {
+practiceRouter.post('/interviews', requireNotBlocked, limitAi, asyncHandler(async (req, res) => {
   const parsed = z
     .object({ role: z.string().min(2).max(40), category: z.string().max(20).optional().default('mixed'), resumeText: z.string().max(6000).optional().default('') })
     .safeParse(req.body ?? {});
@@ -127,7 +128,7 @@ practiceRouter.get('/interviews/history', asyncHandler(async (req, res) => {
 practiceRouter.get('/interviews/:id', asyncHandler(async (req, res) => {
   res.json({ interview: await getInterview({ userId: req.user.sub, interviewId: req.params.id }) });
 }));
-practiceRouter.post('/interviews/:id/answer', limitAi, asyncHandler(async (req, res) => {
+practiceRouter.post('/interviews/:id/answer', requireNotBlocked, limitAi, asyncHandler(async (req, res) => {
   const parsed = z.object({ answer: z.string().max(3000) }).safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'answer is required (max 3000 characters)' });
   res.json({ interview: await answerInterview({ userId: req.user.sub, interviewId: req.params.id, answer: parsed.data.answer }) });
@@ -172,12 +173,12 @@ practiceRouter.get('/coding', asyncHandler(async (req, res) => {
 practiceRouter.get('/coding/:slug', asyncHandler(async (req, res) => {
   res.json({ problem: await getProblem(req.params.slug, req.user.sub) });
 }));
-practiceRouter.post('/coding/:slug/run', limitCode, asyncHandler(async (req, res) => {
+practiceRouter.post('/coding/:slug/run', requireNotBlocked, limitCode, asyncHandler(async (req, res) => {
   const parsed = codeSchema.safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'Send language (javascript, python, c, cpp or java) and code' });
   res.json({ run: await runSamples({ slug: req.params.slug, ...parsed.data }) });
 }));
-practiceRouter.post('/coding/:slug/submit', limitCode, asyncHandler(async (req, res) => {
+practiceRouter.post('/coding/:slug/submit', requireNotBlocked, limitCode, asyncHandler(async (req, res) => {
   const parsed = codeSchema.omit({ customInput: true }).safeParse(req.body ?? {});
   if (!parsed.success) return res.status(400).json({ error: 'Send language (javascript, python, c, cpp or java) and code' });
   res.status(201).json({ submission: await submitSolution({ userId: req.user.sub, slug: req.params.slug, ...parsed.data }) });

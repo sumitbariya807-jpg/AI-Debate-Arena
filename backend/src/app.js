@@ -17,6 +17,7 @@ import { meRouter } from './routes/me.js';
 import { adminAssessmentsRouter } from './routes/adminAssessments.js';
 import { telemetryRouter } from './routes/telemetry.js';
 import { publicStatsRouter } from './routes/publicStats.js';
+import { proctorRouter } from './routes/proctor.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/practice', practiceRouter);
   app.use('/api/me', meRouter);
   app.use('/api/telemetry', telemetryRouter);
+  app.use('/api/proctor', proctorRouter);
   app.use('/api/public', publicStatsRouter);
 
   app.use('/api', notFoundHandler);

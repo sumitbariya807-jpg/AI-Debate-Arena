@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { AdminUsers } from '../components/AdminUsers.jsx';
 import { ClientErrors } from '../components/ClientErrors.jsx';
 import { AdminOutbox } from '../components/AdminOutbox.jsx';
+import { AdminProctor } from '../components/AdminProctor.jsx';
 import { AiHealthBanner } from '../components/AiHealthBanner.jsx';
 import { createTopic, deleteTopic, updateTopic } from '../api/topics';
 import { GlassCard } from '../components/GlassCard.jsx';
@@ -432,6 +433,7 @@ export function AdminPanel() {
 
           <AdminUsers currentUserId={user?._id} onMessage={setMsg} onRolesChanged={refresh} />
           <ClientErrors />
+          <AdminProctor onMessage={setMsg} />
           <AdminOutbox />
         </div>
       </div>

@@ -128,7 +128,7 @@ export function AdminUsers({ currentUserId, onMessage, onRolesChanged }) {
                     <div className="text-xs text-white/60 break-all">{u.email}</div>
                   </td>
                   <td className="py-3 pr-3">
-                    <span className={u.role === 'admin' ? 'text-neon-purple font-bold' : 'text-white/70 font-semibold'}>{u.role}</span>
+                    <span className={u.role === 'admin' ? 'text-neon-purple font-bold' : 'text-white/70 font-semibold'}>{u.role}</span>{u.proctor?.blockedAt ? <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-semibold text-red-300" title={u.proctor.blockedReason}>Blocked</span> : null}
                   </td>
                   <td className="py-3 pr-3 text-white/70">
                     {u.debates?.completed ?? 0}

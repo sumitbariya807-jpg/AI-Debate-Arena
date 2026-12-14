@@ -6,6 +6,10 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // Proctoring overlays (components/Proctored.jsx): accept the camera rules and
+    // dismiss warnings whenever they appear, so feature tests can carry on.
+    await page.addLocatorHandler(page.getByRole('button', { name: /I agree — turn on camera/ }), (b) => b.click());
+    await page.addLocatorHandler(page.getByRole('button', { name: /^(I understand, continue|Return to full screen and continue)$/ }), (b) => b.click());
     await use(page);
     await expect(page.getByText('This page hit an error.'), 'error boundary shown').toHaveCount(0);
     expect(errors, 'uncaught page errors').toEqual([]);

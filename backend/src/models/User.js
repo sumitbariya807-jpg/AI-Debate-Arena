@@ -47,6 +47,11 @@ const UserSchema = new mongoose.Schema(
       codingSolved: { type: Number, default: 0 },
       bestOverall: { type: Number, default: 0 },
     },
+    // Proctoring: set after repeated violations (services/proctor.js); admins can clear it
+    proctor: {
+      blockedAt: { type: Date, default: null },
+      blockedReason: { type: String, default: '' },
+    },
   },
   { timestamps: true }
 );

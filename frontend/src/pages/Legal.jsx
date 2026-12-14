@@ -25,6 +25,7 @@ export function Privacy() {
         <li><b>Account:</b> username, email, optional full name, bio and target role, and a securely hashed password (we never store the password itself).</li>
         <li><b>Your practice:</b> debate transcripts and scores, aptitude and exam attempts, mock interview answers and feedback, code you submit, your study plan, XP, streaks and badges.</li>
         <li><b>Exam integrity events:</b> during a mock exam, whether you switched tabs or left full screen (counts and times only).</li>
+        <li><b>Proctoring:</b> during interviews, debates, tests and the coding round your camera and microphone are monitored live in your browser (audio and video are not recorded). A small camera snapshot is saved about once a minute and whenever a rule is broken (switching tabs or apps, leaving full screen, turning the camera or microphone off), together with the violation. Only administrators can see them, and they are <b>deleted automatically after 30 days</b>.</li>
         <li><b>Résumé text</b> you paste into a mock interview is used to write that interview’s questions and is <b>deleted when the interview finishes</b>.</li>
         <li><b>Technical:</b> a session cookie that keeps you signed in, and error reports (the error message, page and browser type) to fix bugs.</li>
       </ul>

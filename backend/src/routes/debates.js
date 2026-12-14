@@ -3,6 +3,7 @@ import { aiQuota } from '../middleware/aiQuota.js';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { requireNotBlocked } from '../middleware/requireNotBlocked.js';
 import { Debate, POSITIONS, ROUND_LIMITS, ROUND_TIME_LIMITS_SEC, oppositePosition, effectiveStatus } from '../models/Debate.js';
 import { Topic } from '../models/Topic.js';
 import { isValidObjectId, validateObjectIdParam } from '../middleware/validateObjectId.js';
@@ -34,7 +35,7 @@ function withState(debate) {
   return { ...obj, status: effectiveStatus(obj), state: debateState(obj) };
 }
 
-debatesRouter.post('/', authMiddleware, rateLimitMiddleware(createLimiter, { message: 'Too many debates started. Please wait a few minutes.' }), aiQuota, asyncHandler(async (req, res) => {
+debatesRouter.post('/', authMiddleware, requireNotBlocked, rateLimitMiddleware(createLimiter, { message: 'Too many debates started. Please wait a few minutes.' }), aiQuota, asyncHandler(async (req, res) => {
   if (!req.body?.topicId) return res.status(400).json({ error: 'topicId required' });
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });

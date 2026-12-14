@@ -64,8 +64,8 @@ export async function resolveSession(token) {
     return { error: 'Invalid token' };
   }
   if (!isValidObjectId(payload?.sub)) return { error: 'Invalid token' };
-  const user = await User.findById(payload.sub).select('_id role tokenVersion').lean();
+  const user = await User.findById(payload.sub).select('_id role tokenVersion proctor.blockedAt').lean();
   if (!user) return { error: 'Account no longer exists' };
   if ((payload.tv || 0) !== (user.tokenVersion || 0)) return { error: 'Session expired. Please log in again.' };
-  return { user: { sub: String(user._id), role: user.role } };
+  return { user: { sub: String(user._id), role: user.role, blocked: Boolean(user.proctor?.blockedAt) } };
 }

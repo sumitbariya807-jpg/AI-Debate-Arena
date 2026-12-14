@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Proctored } from '../components/Proctored.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { fetchProblems, fetchProblem, runCode, submitCode } from '../api/practice';
 import { SectionHeader } from '../components/SectionHeader.jsx';
@@ -137,6 +138,7 @@ export function CodingProblem() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+      <Proctored kind="coding" refId={slug} active={Boolean(p)} />
       <Link to="/practice/coding" className="text-sm text-white/55 hover:text-white">← All problems</Link>
       <div className="mt-4 grid gap-6 lg:grid-cols-12">
         <div className="min-w-0 space-y-5 lg:col-span-5">

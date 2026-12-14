@@ -11,6 +11,7 @@ import { Meter, Pill } from '../components/Bits.jsx';
 import { VoiceButton, SpeakButton } from '../components/VoiceInput.jsx';
 import { CoachPanel } from '../components/Coach.jsx';
 import { ResumeDropzone } from '../components/ResumeDropzone.jsx';
+import { Proctored } from '../components/Proctored.jsx';
 
 export function Interview() {
   const [roles, setRoles] = useState([]);
@@ -132,6 +133,7 @@ export function Interview() {
   const done = iv.status === 'completed';
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10">
+      <Proctored kind="interview" refId={iv.id} active={iv.status === 'in_progress'} onBlocked={() => setError('Blocked after repeated proctoring violations.')} />
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
           <div className="label-mono">Mock interview · {iv.roleName} · {iv.category === 'hr' ? 'HR' : iv.category}{iv.usedResume ? ' · résumé' : ''}</div>
